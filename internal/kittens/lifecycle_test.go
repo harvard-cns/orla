@@ -48,6 +48,14 @@ func TestFailedCreateReleasesName(t *testing.T) {
 		return res.Code
 	}
 	require.Equal(t, http.StatusBadGateway, call("POST", "/v1/sprites", `{"name":"research"}`))
-	require.Equal(t, http.StatusNotFound, call("GET", "/v1/sprites/research", ""))
+	for _, op := range []struct{ method, path string }{
+		{"GET", "/v1/sprites/research"},
+		{"GET", "/v1/sprites/research/exec"},
+		{"POST", "/v1/sprites/research/checkpoint"},
+		{"POST", "/v1/sprites/research/checkpoints/saved/restore"},
+		{"DELETE", "/v1/sprites/research"},
+	} {
+		require.Equal(t, http.StatusNotFound, call(op.method, op.path, ""), "%s %s", op.method, op.path)
+	}
 	require.Equal(t, http.StatusBadGateway, call("POST", "/v1/sprites", `{"name":"research"}`))
 }

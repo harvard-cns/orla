@@ -45,11 +45,23 @@ func TestUnavailableDatabase(t *testing.T) {
 
 	router := chi.NewRouter()
 	kittens.Register(router, pool, "key")
-	req := httptest.NewRequest(http.MethodGet, "/v1/sprites", nil)
-	req.Header.Set("Authorization", "Bearer key")
-	res := httptest.NewRecorder()
-	router.ServeHTTP(res, req)
-
-	require.Equal(t, http.StatusInternalServerError, res.Code)
-	require.Equal(t, "Internal Server Error\n", res.Body.String())
+	for _, route := range []struct{ method, path, body string }{
+		{"GET", "/v1/sprites", ""},
+		{"GET", "/v1/sprites/research", ""},
+		{"GET", "/v1/sprites/research/exec", ""},
+		{"GET", "/v1/sprites/research/checkpoints", ""},
+		{"POST", "/v1/sprites", `{"name":"research"}`},
+		{"POST", "/v1/sprites/research/checkpoint", ""},
+		{"POST", "/v1/sprites/research/checkpoints/saved/restore", ""},
+		{"DELETE", "/v1/sprites/research", ""},
+	} {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			req := httptest.NewRequest(route.method, route.path, strings.NewReader(route.body))
+			req.Header.Set("Authorization", "Bearer key")
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			require.Equal(t, http.StatusInternalServerError, res.Code)
+			require.Equal(t, "Internal Server Error\n", res.Body.String())
+		})
+	}
 }
