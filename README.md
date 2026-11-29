@@ -42,7 +42,7 @@ We welcome any and all open-source contributions to orla. Orla is designed to be
 
 ## Getting started
 
-Install the Orla daemon with Go 1.26.10 or later.
+Install the Orla daemon with Go 1.27.4 or later.
 
 ```bash
 go install github.com/harvard-cns/orla/cmd/orla@latest

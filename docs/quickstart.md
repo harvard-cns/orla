@@ -4,7 +4,7 @@ Register a model backend, send a request with a stage, and change its routing wi
 
 ## Prerequisites
 
-- Go 1.26.10 or later
+- Go 1.27.4 or later
 - A running Postgres 14+ instance with an [empty database](storage.md#migrations) for Orla
 - An OpenAI API key for the example backend
 - [uv](https://docs.astral.sh/uv/) to run the Python example

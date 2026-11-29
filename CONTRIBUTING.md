@@ -23,9 +23,10 @@ This project adheres to a Code of Conduct that all contributors are expected to 
 
 ### prerequisites
 
-- Go 1.26 or newer. Check with `go version`.
+- Go 1.27.4 or later. Check with `go version`.
 - [just](https://just.systems). The task runner used for all local pipelines.
-- [golangci-lint](https://golangci-lint.run/) v2. For linting.
+- Use golangci-lint v2 built with Go 1.27 or later. Check with
+  `golangci-lint version`. [golangci-lint](https://golangci-lint.run/)
 - Docker. Required by the storage integration tests that use testcontainers.
 
 ### setup steps
