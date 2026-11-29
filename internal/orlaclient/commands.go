@@ -30,7 +30,7 @@ func NewRootCmd() *cobra.Command {
 		cmp.Or(os.Getenv("ORLA_ADDR"), "http://localhost:8081"), "orla daemon address")
 
 	client := func() *Client { return New(addr) }
-	root.AddCommand(newBackendCmd(client), newStageCmd(client), newMappingCmd(client), newSchedulerCmd(client), newCostsCmd(client), newFeedbackCmd(client))
+	root.AddCommand(newKittenCmd(), newBackendCmd(client), newStageCmd(client), newMappingCmd(client), newSchedulerCmd(client), newCostsCmd(client), newFeedbackCmd(client))
 	return root
 }
 

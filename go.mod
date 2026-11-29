@@ -3,6 +3,7 @@ module github.com/harvard-cns/orla
 go 1.27.4
 
 require (
+	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.2.1
 	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0

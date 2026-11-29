@@ -52,6 +52,8 @@ To start Orla, register a backend, and send your first request, follow the
 [quickstart](docs/quickstart.md). For a tool-calling agent that uses Orla,
 run the [Pydantic Deep Agents example](examples/react/README.md).
 
+To run an agent in a persistent Linux environment, follow the [Kittens guide](docs/kittens.md).
+
 ## Citation
 
 Use this BibTeX entry to cite the Orla demo paper in your research.
