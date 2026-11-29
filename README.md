@@ -58,10 +58,12 @@ run the [Pydantic Deep Agents example](examples/react/README.md).
 
 Use Kittens to run agents in named Linux sandboxes on your own infrastructure. You can reconnect to a running terminal or checkpoint an agent’s files and restore them in a replacement sandbox. Kittens is an open-source alternative to [Fly.io’s Sprites](https://fly.io/sprites/).
 
-In this terminal demo, we save a checkpoint of the `research` kitten while its notes contain `draft`. We change the notes to `revised`, restore the checkpoint, and read `draft` from the replacement sandbox.
+![Pool of Kitten Workers. Olive restores its saved files on a replacement worker while Luna and Cleo keep running.](share/kitten-pool.png)
+
+In this terminal demo, we save a checkpoint of the `olive` kitten while its notes contain `draft`. We change the notes to `revised`, restore the checkpoint, and read `draft` from the replacement sandbox.
 
 <p align="center">
-  <img src="share/kittens.gif" alt="orlactl creates research, saves its notes, restores a checkpoint, and reads the original draft" width="820">
+  <img src="share/kittens.gif" alt="orlactl creates olive, saves its notes, restores a checkpoint, and reads the original draft" width="820">
 </p>
 
 To try it yourself, [connect to Orla](https://orlaserver.github.io/docs/#/kittens?id=connect-to-orla) and [run a managed agent](https://orlaserver.github.io/docs/#/agent-examples?id=managed-agents-in-kittens). If you already use Sprites, follow the [migration guide](https://orlaserver.github.io/docs/#/kittens?id=migrate-an-existing-sprites-application-to-kittens).
