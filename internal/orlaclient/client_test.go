@@ -141,3 +141,25 @@ func TestRootCmd_StageMap(t *testing.T) {
 	assert.Equal(t, "/api/v1/stages/plan", gotPath)
 	assert.Equal(t, "qwen-05b", gotBody.Backend)
 }
+
+func TestStageCaptureChangesOnlyCaptureSetting(t *testing.T) {
+	for _, tc := range []struct {
+		arg  string
+		want bool
+	}{{"on", true}, {"off", false}} {
+		t.Run(tc.arg, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodPatch, r.Method)
+				assert.Equal(t, "/api/v1/stages/research", r.URL.Path)
+				var patch map[string]any
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&patch))
+				assert.Equal(t, map[string]any{"capture_io": tc.want}, patch)
+				_ = json.NewEncoder(w).Encode(wire.Stage{ID: "research", CaptureIO: tc.want})
+			}))
+			defer srv.Close()
+			cmd := NewRootCmd()
+			cmd.SetArgs([]string{"--addr", srv.URL, "stage", "capture", "research", tc.arg})
+			require.NoError(t, cmd.ExecuteContext(t.Context()))
+		})
+	}
+}
