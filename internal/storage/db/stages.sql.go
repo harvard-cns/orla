@@ -22,7 +22,7 @@ func (q *Queries) DeleteStage(ctx context.Context, id string) (int64, error) {
 }
 
 const getStage = `-- name: GetStage :one
-SELECT id, backend, reasoning_effort, labels, created_at, updated_at, prompt, capture_io
+SELECT id, backend, reasoning_effort, labels, created_at, updated_at, capture_io
 FROM stages
 WHERE id = $1
 `
@@ -37,14 +37,13 @@ func (q *Queries) GetStage(ctx context.Context, id string) (Stage, error) {
 		&i.Labels,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Prompt,
 		&i.CaptureIo,
 	)
 	return i, err
 }
 
 const listStages = `-- name: ListStages :many
-SELECT id, backend, reasoning_effort, labels, created_at, updated_at, prompt, capture_io
+SELECT id, backend, reasoning_effort, labels, created_at, updated_at, capture_io
 FROM stages
 ORDER BY id
 `
@@ -65,7 +64,6 @@ func (q *Queries) ListStages(ctx context.Context) ([]Stage, error) {
 			&i.Labels,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Prompt,
 			&i.CaptureIo,
 		); err != nil {
 			return nil, err
@@ -79,23 +77,21 @@ func (q *Queries) ListStages(ctx context.Context) ([]Stage, error) {
 }
 
 const replaceStage = `-- name: ReplaceStage :one
-INSERT INTO stages (id, backend, reasoning_effort, prompt, capture_io, labels, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
+INSERT INTO stages (id, backend, reasoning_effort, capture_io, labels, updated_at)
+VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (id) DO UPDATE
 SET backend = EXCLUDED.backend,
     reasoning_effort = EXCLUDED.reasoning_effort,
-    prompt = EXCLUDED.prompt,
     capture_io = EXCLUDED.capture_io,
     labels = EXCLUDED.labels,
     updated_at = now()
-RETURNING id, backend, reasoning_effort, labels, created_at, updated_at, prompt, capture_io
+RETURNING id, backend, reasoning_effort, labels, created_at, updated_at, capture_io
 `
 
 type ReplaceStageParams struct {
 	ID              string
 	Backend         string
 	ReasoningEffort string
-	Prompt          string
 	CaptureIo       bool
 	Labels          []byte
 }
@@ -105,7 +101,6 @@ func (q *Queries) ReplaceStage(ctx context.Context, arg ReplaceStageParams) (Sta
 		arg.ID,
 		arg.Backend,
 		arg.ReasoningEffort,
-		arg.Prompt,
 		arg.CaptureIo,
 		arg.Labels,
 	)
@@ -117,18 +112,17 @@ func (q *Queries) ReplaceStage(ctx context.Context, arg ReplaceStageParams) (Sta
 		&i.Labels,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Prompt,
 		&i.CaptureIo,
 	)
 	return i, err
 }
 
 const upsertStageDefault = `-- name: UpsertStageDefault :one
-INSERT INTO stages (id, backend, reasoning_effort, prompt, labels)
-VALUES ($1, '', '', '', '{}'::jsonb)
+INSERT INTO stages (id, backend, reasoning_effort, labels)
+VALUES ($1, '', '', '{}'::jsonb)
 ON CONFLICT (id) DO UPDATE
 SET id = stages.id
-RETURNING id, backend, reasoning_effort, labels, created_at, updated_at, prompt, capture_io
+RETURNING id, backend, reasoning_effort, labels, created_at, updated_at, capture_io
 `
 
 // Auto-create a stage with empty fields on first sighting. If the row
@@ -146,7 +140,6 @@ func (q *Queries) UpsertStageDefault(ctx context.Context, id string) (Stage, err
 		&i.Labels,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Prompt,
 		&i.CaptureIo,
 	)
 	return i, err

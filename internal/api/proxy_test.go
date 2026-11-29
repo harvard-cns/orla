@@ -859,112 +859,10 @@ func sentMessages(t *testing.T, env *proxyEnv) []map[string]any {
 	return out
 }
 
-func TestProxy_StagePromptReplacesLeadingSystemMessage(t *testing.T) {
+func TestProxy_PreservesHarnessInstructionsAndToolHistory(t *testing.T) {
 	env := newProxyEnv(t)
 	_, err := env.stages.Replace(context.Background(), &stages.Stage{
-		ID: "answer", Backend: "gpt4o", Prompt: "OPTIMIZED",
-	})
-	require.NoError(t, err)
-
-	body := chatBodyMessages([]map[string]any{
-		{"role": "system", "content": "default prompt"},
-		{"role": "user", "content": "question"},
-	})
-	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(HeaderStage, "answer")
-	rr := httptest.NewRecorder()
-	env.srv.Router().ServeHTTP(rr, req)
-	require.Equal(t, http.StatusOK, rr.Code)
-
-	got := sentMessages(t, env)
-	require.Len(t, got, 2)
-	assert.Equal(t, "system", got[0]["role"])
-	assert.Equal(t, "OPTIMIZED", got[0]["content"])
-	assert.Equal(t, "user", got[1]["role"])
-	assert.Equal(t, "question", got[1]["content"])
-}
-
-// The Vercel AI SDK sends instructions as a developer message, not system.
-func TestProxy_StagePromptReplacesLeadingDeveloperMessage(t *testing.T) {
-	env := newProxyEnv(t)
-	_, err := env.stages.Replace(context.Background(), &stages.Stage{
-		ID: "answer", Backend: "gpt4o", Prompt: "OPTIMIZED",
-	})
-	require.NoError(t, err)
-
-	body := chatBodyMessages([]map[string]any{
-		{"role": "developer", "content": "default instructions"},
-		{"role": "user", "content": "question"},
-	})
-	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(HeaderStage, "answer")
-	rr := httptest.NewRecorder()
-	env.srv.Router().ServeHTTP(rr, req)
-	require.Equal(t, http.StatusOK, rr.Code)
-
-	got := sentMessages(t, env)
-	require.Len(t, got, 2, "replaced in place, not prepended")
-	assert.Equal(t, "developer", got[0]["role"], "role preserved")
-	assert.Equal(t, "OPTIMIZED", got[0]["content"])
-	assert.Equal(t, "user", got[1]["role"])
-}
-
-func TestProxy_StagePromptPrependsWhenNoSystemMessage(t *testing.T) {
-	env := newProxyEnv(t)
-	_, err := env.stages.Replace(context.Background(), &stages.Stage{
-		ID: "answer", Backend: "gpt4o", Prompt: "OPTIMIZED",
-	})
-	require.NoError(t, err)
-
-	body := chatBodyMessages([]map[string]any{
-		{"role": "user", "content": "question"},
-	})
-	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(HeaderStage, "answer")
-	rr := httptest.NewRecorder()
-	env.srv.Router().ServeHTTP(rr, req)
-	require.Equal(t, http.StatusOK, rr.Code)
-
-	got := sentMessages(t, env)
-	require.Len(t, got, 2)
-	assert.Equal(t, "system", got[0]["role"])
-	assert.Equal(t, "OPTIMIZED", got[0]["content"])
-	assert.Equal(t, "user", got[1]["role"])
-}
-
-func TestProxy_NoStagePromptLeavesMessagesUntouched(t *testing.T) {
-	env := newProxyEnv(t)
-	_, err := env.stages.Replace(context.Background(), &stages.Stage{
-		ID: "answer", Backend: "gpt4o",
-	})
-	require.NoError(t, err)
-
-	body := chatBodyMessages([]map[string]any{
-		{"role": "system", "content": "default prompt"},
-		{"role": "user", "content": "question"},
-	})
-	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(HeaderStage, "answer")
-	rr := httptest.NewRecorder()
-	env.srv.Router().ServeHTTP(rr, req)
-	require.Equal(t, http.StatusOK, rr.Code)
-
-	got := sentMessages(t, env)
-	require.Len(t, got, 2)
-	assert.Equal(t, "default prompt", got[0]["content"], "untouched when stage has no prompt")
-}
-
-// A ReAct step arrives as a system message plus an accumulated
-// scratchpad of user, assistant tool-call, and tool-result messages.
-// Only the system message may change, the scratchpad must survive.
-func TestProxy_StagePromptPreservesToolScratchpad(t *testing.T) {
-	env := newProxyEnv(t)
-	_, err := env.stages.Replace(context.Background(), &stages.Stage{
-		ID: "retrieval", Backend: "gpt4o", Prompt: "OPTIMIZED",
+		ID: "retrieval", Backend: "gpt4o",
 	})
 	require.NoError(t, err)
 
@@ -987,7 +885,7 @@ func TestProxy_StagePromptPreservesToolScratchpad(t *testing.T) {
 	got := sentMessages(t, env)
 	require.Len(t, got, 4)
 	assert.Equal(t, "system", got[0]["role"])
-	assert.Equal(t, "OPTIMIZED", got[0]["content"])
+	assert.Equal(t, "default instructions", got[0]["content"])
 	assert.Equal(t, "find sources", got[1]["content"])
 	assert.Equal(t, "assistant", got[2]["role"])
 	assert.Equal(t, "tool", got[3]["role"])

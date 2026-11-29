@@ -22,8 +22,8 @@ import (
 	"github.com/harvard-cns/orla/internal/stages"
 )
 
-// stageMapperEnv wires a proxy with two LLM backends, a stage mapped
-// to the first, and a stage mapper served by an httptest server.
+// stageMapperEnv wires a proxy with two chat backends, one native backend,
+// and a stage mapper served by an httptest server.
 type stageMapperEnv struct {
 	srv      *Server
 	stages   *stages.FakeRegistry
@@ -60,6 +60,10 @@ func newStageMapperEnv(t *testing.T, policyHandler http.HandlerFunc) *stageMappe
 	})
 	sched.Register(&backends.Backend{
 		Name: "decided-backend", Endpoint: "x", ModelID: new("openai:b"),
+		MaxConcurrency: 2, Kind: backends.KindLLM,
+	})
+	sched.Register(&backends.Backend{
+		Name: "native-backend", Endpoint: "x", ModelID: new("anthropic-messages:c"),
 		MaxConcurrency: 2, Kind: backends.KindLLM,
 	})
 
@@ -127,13 +131,15 @@ func TestProxy_StageMapperRoutesToDecision(t *testing.T) {
 	assert.Equal(t, "decided-backend", servedBy(t, rr))
 	assert.Contains(t, env.metrics.mapperDecisions, "ok")
 
-	// The policy saw the stage, the tags, the static mapping, and both
-	// candidates with their runtime state.
+	// The policy saw both chat backends with their runtime state.
 	require.NotNil(t, env.decided)
 	assert.Equal(t, "hop", env.decided.Stage)
 	assert.Equal(t, "static-backend", env.decided.Current)
 	assert.Equal(t, "acme", env.decided.Tags["tenant"])
 	require.Len(t, env.decided.Candidates, 2)
+	for _, candidate := range env.decided.Candidates {
+		assert.NotEqual(t, "native-backend", candidate.Name)
+	}
 }
 
 func TestProxy_StageMapperDeclineKeepsStaticMapping(t *testing.T) {

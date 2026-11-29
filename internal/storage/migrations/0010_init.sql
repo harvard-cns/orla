@@ -1,31 +1,15 @@
 -- +goose Up
 
--- Stage records. The platform engineer's action surface.
 CREATE TABLE stages (
     id                TEXT PRIMARY KEY,
     backend           TEXT NOT NULL DEFAULT '',
     reasoning_effort  TEXT NOT NULL DEFAULT '',
     labels            JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    capture_io        BOOLEAN NOT NULL DEFAULT false
 );
 
--- Backend records. One row per concrete inference endpoint.
---
--- kind:
---   'llm'  OpenAI-compatible chat completion. Uses model_id and the
---          per-million-token cost columns.
---   'tool' Scientific computation tool such as structure prediction.
---          Uses tool_kind to identify the tool family and `rates` for
---          arbitrary per-resource pricing.
---
--- rates is a JSONB map of resource_name to USD-per-unit. Tools report
--- usage as a parallel map, and orla computes cost as the dot product.
--- Examples:
---   {"gpu_seconds": 0.001}        a GPU-billed tool
---   {"cpu_seconds": 0.0001}       a CPU-billed tool
---   {"calls": 0.005}              a flat per-call billed API
---   {"gpu_seconds": 0.001, "calls": 0.0001}   mixed
 CREATE TABLE backends (
     name                    TEXT PRIMARY KEY,
     endpoint                TEXT NOT NULL,
@@ -42,13 +26,11 @@ CREATE TABLE backends (
     output_cost_per_mtoken  DOUBLE PRECISION,
     rates                   JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cost_source             TEXT,
+    cache_read_cost_per_mtoken DOUBLE PRECISION
 );
 
--- One row per dispatched request. LLM rows populate prompt_tokens and
--- completion_tokens. Tool rows leave those NULL and populate `usage`
--- with the resource counts the tool wrapper reported. cost_usd is
--- always the final dollar amount, computed at write time.
 CREATE TABLE completion_records (
     completion_id     TEXT PRIMARY KEY,
     stage_id          TEXT NOT NULL,
@@ -62,15 +44,17 @@ CREATE TABLE completion_records (
     latency_ms        INTEGER,
     cost_usd          DOUBLE PRECISION,
     tags              JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    mapping           TEXT NOT NULL DEFAULT '',
+    cached_tokens     INTEGER
 );
 CREATE INDEX idx_completion_stage_time
     ON completion_records(stage_id, created_at DESC);
 CREATE INDEX idx_completion_workflow
     ON completion_records(workflow_run) WHERE workflow_run IS NOT NULL;
+CREATE INDEX idx_completion_mapping_time
+    ON completion_records(mapping, created_at DESC);
 
--- Developer-submitted ratings, joinable to completion_records by
--- completion_id.
 CREATE TABLE feedback (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     completion_id TEXT NOT NULL,
@@ -84,8 +68,50 @@ CREATE TABLE feedback (
 CREATE INDEX idx_feedback_completion ON feedback(completion_id);
 CREATE INDEX idx_feedback_stage_time ON feedback(stage_id, created_at DESC);
 
+CREATE TABLE mapping_variants (
+    name        TEXT NOT NULL,
+    stage_id    TEXT NOT NULL,
+    backend     TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (name, stage_id)
+);
+
+CREATE TABLE completion_io (
+    completion_id    TEXT PRIMARY KEY,
+    workflow_run     TEXT,
+    stage_id         TEXT NOT NULL,
+    request_content  TEXT,
+    response_content TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_completion_io_workflow
+    ON completion_io(workflow_run) WHERE workflow_run IS NOT NULL;
+
+CREATE TABLE scheduler_policy (
+    id          BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    url         TEXT NOT NULL DEFAULT '',
+    timeout_ms  INTEGER NOT NULL DEFAULT 50,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO scheduler_policy (id) VALUES (true);
+
+CREATE TABLE cost_policy (
+    id                   BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    refresh_interval_ms  INTEGER NOT NULL DEFAULT 60000
+                           CHECK (refresh_interval_ms > 0),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO cost_policy (id) VALUES (true);
+
+CREATE TABLE stage_mapper (
+    id          BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    url         TEXT NOT NULL DEFAULT '',
+    timeout_ms  INTEGER NOT NULL DEFAULT 50,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO stage_mapper (id) VALUES (true);
+
 -- +goose Down
-DROP TABLE feedback;
-DROP TABLE completion_records;
-DROP TABLE backends;
-DROP TABLE stages;
+DROP TABLE stage_mapper, cost_policy, scheduler_policy, completion_io,
+    mapping_variants, feedback, completion_records, backends, stages;

@@ -88,7 +88,6 @@ func (r *FakeRegistry) Replace(_ context.Context, s *Stage) (*Stage, error) {
 		ID:              s.ID,
 		Backend:         s.Backend,
 		ReasoningEffort: s.ReasoningEffort,
-		Prompt:          s.Prompt,
 		CaptureIO:       s.CaptureIO,
 		Labels:          cloneLabels(labels),
 		CreatedAt:       created,
@@ -111,9 +110,6 @@ func (r *FakeRegistry) Patch(_ context.Context, id string, p PatchRequest) (*Sta
 	}
 	if p.ReasoningEffort != nil {
 		updated.ReasoningEffort = *p.ReasoningEffort
-	}
-	if p.Prompt != nil {
-		updated.Prompt = *p.Prompt
 	}
 	if p.CaptureIO != nil {
 		updated.CaptureIO = *p.CaptureIO

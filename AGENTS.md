@@ -17,6 +17,40 @@ The codebase is small and uniformly Go. There is no Python SDK in
 this repo. Frontend tooling, CI helpers, and demos live in separate
 repositories.
 
+## Design and maintenance costs
+
+Choose the smallest complete design that meets the current requirement.
+Count the work to implement, review, test, and upgrade the code. Also
+count the work to configure, deploy, monitor, and recover it.
+
+- **Look for existing solutions first.** Check the standard library,
+  current dependencies, maintained packages, provider SDKs, and
+  features of the services we already run. Reuse established
+  implementations for protocols, authentication, and migrations.
+  Keep custom code for requirements specific to Orla.
+- **Choose dependencies on total cost.** Check scope, maintenance,
+  documentation, adoption, and compatibility. Review release history
+  and maintainer responses. Treat stars and downloads as hints. Count
+  transitive dependencies, toolchain requirements, and upgrade work.
+  Import the smallest supported package that solves the problem. Add
+  it when the code or operational work it replaces justifies its cost.
+- **Keep deployments small.** Use an existing process, store, or
+  configuration path when it meets the requirement. Add a service,
+  worker, queue, cache, or separate deployment when a current
+  workload requires one. Account for any new credentials, monitoring,
+  failure modes, and recovery steps. Consider a managed service when
+  it reduces the work operators own.
+- **Add abstractions and tooling for concrete needs.** Keep interfaces
+  at consumer boundaries. Add shared layers, extension points, and
+  configuration options when a current caller needs them. Use native
+  configuration and documented commands for routine operations.
+  Add a wrapper or orchestration tool when the work is complex or
+  several callers need to share it.
+- **Remove what the change replaces.** Delete superseded code and
+  configuration within the scope of the change. Keep compatibility
+  that existing callers rely on. For consequential choices, explain
+  what we now maintain or deploy and what the change replaces.
+
 ## Quality gate
 
 Before declaring any change complete, run:
@@ -30,20 +64,7 @@ coverage profile, `golangci-lint`, and an offline markdown link
 check. The pipeline is the same one CI runs. If it does not pass
 locally, the work is not done.
 
-Individual recipes:
-
-```bash
-just build        # compile every package
-just test         # tests only (Docker required for testcontainers)
-just test-cover   # tests with coverage.out (used by CI)
-just lint         # golangci-lint v2
-just links        # offline markdown link check
-just fmt          # go fmt + go mod tidy
-just sqlc         # regenerate internal/storage/db
-just binary       # build bin/orla
-just modernize    # gopls modernize report (no changes)
-just              # list recipes
-```
+List the available recipes with `just`.
 
 Storage tests use [testcontainers](https://testcontainers.com/) and
 need Docker running.
@@ -81,6 +102,21 @@ honored.
 
 ### Hard rules
 
+- **Use active voice.** Name who takes the action. Use imperatives
+  for instructions to the reader.
+- **Avoid run-on sentences.** Give each main thought its own sentence.
+  Watch for chains of clauses joined by commas and conjunctions such
+  as "and", "but", and "so". Keep ordinary lists and compound verbs
+  when they read clearly.
+- **Avoid giving inanimate objects agency.** Name the reader,
+  operator, or developer when they make a choice or take an action.
+  Describe observable behavior directly. Write "Use the stage
+  mapping to select a backend" in place of "The mapping decides
+  where the request goes."
+- **Avoid mannered prose.** Use plain words and a natural sentence
+  order. Focus on being clear, correct, and concise. Cut flourishes
+  such as "under the hood" and "the entire point of this setup".
+- **No Markdown tables.** Use a list or short paragraphs.
 - **No em-dashes.** The character `—` does not appear in prose. If
   you would normally use an em-dash, split into two sentences or use
   a comma. The same goes for en-dashes (`–`) in prose.
@@ -93,9 +129,8 @@ honored.
   period.
 - **Don't pack settings into parentheses.** A run of
   `NAME (default X), OTHER (default Y)` is unreadable, and a second
-  clause tacked on after a semicolon makes it worse. Put environment
-  variables, flags, and their defaults in a table with a column for
-  the name, the default, and the meaning.
+  clause tacked on after a semicolon makes it worse. Use a list for environment variables and flags. Give each item a
+  default and a short description.
 - **No ASCII diagrams.** Describe relationships in prose. ASCII boxes
   and arrows are hard to maintain and rarely earn their space.
 - **No emoji** unless the user explicitly asks for them.
@@ -117,42 +152,35 @@ honored.
 
 - Write short, direct sentences. If a sentence has more than one
   comma, consider whether it should be two sentences.
-- Lead with the noun, not the qualifier. "The proxy looks up the
-  stage" beats "When a request arrives, the proxy looks up the
-  stage."
 - Define jargon on first use, even if you think the reader knows it.
 - Do not write in fragments or in a punchy, aphoristic style. Short
   clipped clauses strung together read like a parable, not like
   documentation. "No key, no cost, runs on a laptop" is wrong.
-  "Ollama runs models locally, so it needs no API key and costs
-  nothing to call" is right.
+  "Run the model locally with Ollama. You can use it without an API
+  key" is right.
 - Don't write multi-paragraph code docstrings. One short paragraph
   per exported identifier is the ceiling.
 
 ### Examples
 
-Wrong:
+Avoid:
 
-> The proxy auto-creates a default stage record (empty backend, empty
-> everything) on first sighting; the request then falls back to
-> `req.Model` for that one call.
+> The flag decides where to send traffic, and the mapper chooses a
+> backend, but the stage can fall back to the request model.
 
-Right:
+Use:
 
-> The proxy auto-creates a default stage record on first sighting.
-> The request falls back to `req.Model` for that one call.
+> Use the flag to set the destination. Configure a mapper to select a
+> backend for each request. With an unmapped stage, you can name a
+> backend in the request's `model` field.
 
-Wrong:
+Avoid:
 
-> Cost comes from the generic Rates map, with the tool reporting
-> matching usage at dispatch time. ToolKind is required, ModelID is
-> unused.
+> The configuration wants an API key before the proxy can work its magic.
 
-Right:
+Use:
 
-> Cost comes from the generic Rates map, with the tool reporting
-> matching usage at dispatch time. ToolKind is required. ModelID is
-> unused.
+> Set the backend's API key before you start Orla.
 
 ## Writing comments
 
@@ -220,9 +248,11 @@ README are read top to bottom by someone following along. The prose
 rules above apply, plus a few that matter for a page with commands in
 it.
 
-- **Explain every code block.** Never drop a command or snippet
-  without saying what it does and what every meaningful flag means.
-  Show output too, and say what its columns or fields mean.
+- **Use one code block per command.** Introduce each block with a
+  sentence that explains why to run the command. Keep a multiline
+  command in one block. Explain meaningful flags. Describe the
+  expected output when it helps the reader verify the result.
+  Explain what readers should look for in other code blocks too.
 - **Headings name content, and are not narration.** "Dynamic stage
   mapper" and "Cost, latency, and feedback" are good. "Now we register
   the backends" narrates the act instead of naming the subject. "What
@@ -378,9 +408,8 @@ means clever. A well-chosen invariant can delete a page of special
 cases. Simple never means convoluted. Code that a reader must
 simulate in their head before trusting it is not simple yet.
 
-When two designs are otherwise equal, pick the one with less
-mechanism. Fewer moving parts, fewer knobs, less code, and less for
-an operator to run and monitor.
+Use the [design and maintenance guidance](#design-and-maintenance-costs)
+to compare implementations.
 
 Avoid grab-bag packages. Names like util, common, and helpers say
 nothing about what a package contains, and both the
@@ -575,23 +604,7 @@ That turns a config mistake into a delayed outage under load. Validate
 it at the wiring boundary or make it a genuinely optional dependency
 that no-ops when absent, the way the proxy treats its metrics sink.
 
-### Don't reinvent the wheel
-
-Before writing any non-trivial logic, look for something already
-built. Search the standard library first, then the deps already in
-go.mod, then the wider module ecosystem. A mature package is almost
-always more correct and better tested than a version written under
-deadline, and every line not written is a line nobody has to review,
-test, or maintain. Hand-rolling what a library already solves does
-not just cost the lines, it adds a design of our own that we now own
-forever.
-
-Judge a candidate dependency by its maintenance and adoption. Recent
-releases, responsive maintainers, wide use in serious projects, and a
-focused scope are the signals that matter. Stars and download counts
-are hints, not verdicts. A good dependency is welcome. Reinvent only
-when nothing fits or the dependency would weigh far more than the
-problem it solves.
+### Standard library helpers
 
 Go 1.26's standard library covers most of the helpers a new contributor
 would otherwise hand-roll. Reach for these before writing your own:
@@ -750,26 +763,16 @@ only the non-obvious why.
   call site, such as what the caller gets back, which errors it
   raises, and whether the type is safe to share across threads.
   Wider background belongs in the README.
-- Repeating a README table, a knob list, or a set of defaults in a
+- Repeating a README list or a set of defaults in a
   docstring gives a reader two copies to keep in step. Name the
   environment variables the module reads and stop.
 
-### Don't reinvent the wheel
+### Dependency reuse
 
-Before writing any non-trivial logic, look for something already
-built. Search the standard library first, then the deps already in
-`pyproject.toml`, then PyPI. A mature package is almost always more
-correct and better tested than a version written under deadline, and
-every line not written is a line nobody has to review, test, or
-maintain. Hand-rolling what a library already solves does not just
-cost the lines, it adds a design of our own that we now own forever.
-
-Judge a candidate dependency by its maintenance and adoption. Recent
-releases, responsive maintainers, wide use in serious projects, and a
-focused scope are the signals that matter. Stars and download counts
-are hints, not verdicts. A good dependency is welcome. Reinvent only
-when nothing fits or the dependency would weigh far more than the
-problem it solves.
+Check the standard library and the dependencies in `pyproject.toml`
+before looking on PyPI. Apply the
+[design and maintenance guidance](#design-and-maintenance-costs)
+when choosing a package.
 
 ### Talking to Orla
 
@@ -810,9 +813,10 @@ Goose with embedded `.sql` files under `internal/storage/migrations`.
 Files are `NNNN_description.sql` with `-- +goose Up` and
 `-- +goose Down` sections.
 
-The v2 init lives in `0001_init.sql`. Add new changes as new files
-(`0002_*.sql`, `0003_*.sql`, …). Do not edit prior migrations once
-they have been deployed.
+The schema baseline is `0010_init.sql`. Use an empty database when
+starting from this baseline. Add subsequent schema changes as new
+numbered files. Ask before changing the baseline for a release that
+already has databases.
 
 ### sqlc
 

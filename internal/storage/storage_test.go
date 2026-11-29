@@ -57,7 +57,7 @@ func TestOpen_RunsMigrationsAndPings(t *testing.T) {
 
 	assert.NoError(t, store.Ping(context.Background()))
 
-	// schema_migrations row should exist (goose ran 0001_init).
+	// Check the version history after applying the schema baseline.
 	var count int
 	row := store.DB().QueryRowContext(context.Background(),
 		`SELECT COUNT(*) FROM goose_db_version WHERE version_id > 0`)

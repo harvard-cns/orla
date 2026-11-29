@@ -15,5 +15,7 @@ not change when the routing does.
   routes every stage to the cheapest healthy backend.
 - [energy-pricing](energy-pricing/README.md): serving an LLM workload for less
   electricity, starting with routing between grid regions by live price.
-- [deep-research](deep-research/README.md): a lead-and-subagents research team
-  on BrowseComp-Plus, reporting joules and seconds per answered question.
+- [ReAct tool loop](react/README.md). Use PydanticAI to call a catalog tool
+  and route each model turn through an Orla stage.
+- [Deep research](deep-research/README.md). Run a lead agent and research
+  subagents. Track the time and energy used per question.

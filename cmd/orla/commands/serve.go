@@ -75,14 +75,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	)
 	m := metrics.New(promReg)
 
-	// Provider factory. LLM backends use the OpenAI provider. No tool
-	// providers are registered, so a tool backend resolves to the OpenAI
-	// provider, which the tool dispatch path rejects at AcquireTool. Add
-	// a KindTool case here when a ToolProvider implementation lands.
-	factory := func(b *backends.Backend) provider.Backend {
-		return provider.NewOpenAI(b)
-	}
-	sched := scheduler.New(factory, logger, scheduler.WithPolicyMetrics(m))
+	sched := scheduler.New(provider.NewBackend, logger, scheduler.WithPolicyMetrics(m))
 
 	// Restore the scheduling policy last set through orlactl.
 	policyStore := settings.NewPostgresStore(store.Pool())

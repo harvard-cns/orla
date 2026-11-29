@@ -22,6 +22,7 @@ import (
 	"github.com/harvard-cns/orla/internal/backends"
 	"github.com/harvard-cns/orla/internal/costs"
 	"github.com/harvard-cns/orla/internal/mappings"
+	"github.com/harvard-cns/orla/internal/provider"
 	"github.com/harvard-cns/orla/internal/scheduler"
 	"github.com/harvard-cns/orla/internal/stages"
 	"github.com/harvard-cns/orla/internal/telemetry"
@@ -82,10 +83,14 @@ type ProxyDeps struct {
 	StageMapper    *mappings.MapperHolder
 }
 
-// RegisterProxyRoutes mounts POST /v1/chat/completions.
+// RegisterProxyRoutes mounts the inference endpoints.
 func RegisterProxyRoutes(r chi.Router, deps ProxyDeps) {
 	h := &proxyHandler{deps: deps}
 	r.Post("/v1/chat/completions", h.chatCompletions)
+	r.Post("/v1/responses", h.serveInference(responsesFormat))
+	r.Post("/v1/messages", h.serveInference(messagesFormat))
+	r.Post("/v1/messages/count_tokens", h.serveInference(countTokensFormat))
+	r.Post("/v1beta/models/{operation}", h.serveInference(geminiFormat))
 }
 
 type proxyHandler struct {
@@ -137,56 +142,17 @@ func (h *proxyHandler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rc := extractRequestContext(r, params.Metadata)
-	if rc.Stage == "" {
-		writeErrorMsg(w, http.StatusBadRequest, "stage is required (set X-Orla-Stage or metadata.orla.stage)")
-		return
-	}
-
-	stage, err := h.deps.Stages.GetOrCreate(r.Context(), rc.Stage)
+	stage, backendName, status, err := h.resolveStage(r.Context(), rc, string(params.Model), body, func(b *backends.Backend) bool {
+		return provider.BackendProtocol(b) == provider.ChatCompletions
+	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, status, err)
 		return
-	}
-
-	backendName := stage.Backend
-	// A shadow request selects a mapping variant. When the variant
-	// overrides this stage, its backend wins over the live mapping and
-	// the stage mapper, since a variant is an explicit per-request
-	// pin. A stage absent from the variant falls through.
-	variantOverride := false
-	if rc.Mapping != "" && h.deps.Mappings != nil {
-		if override, ok := h.deps.Mappings.Resolve(r.Context(), rc.Mapping, rc.Stage); ok {
-			backendName = override
-			variantOverride = true
-		}
-	}
-	if !variantOverride {
-		if decided, ok := h.askStageMapper(r.Context(), rc, backendName); ok {
-			backendName = decided
-		}
-	}
-	if backendName == "" {
-		// Fall back to the client-supplied model field if the stage
-		// has no mapping yet.
-		backendName = string(params.Model)
-	}
-	if backendName == "" {
-		writeErrorMsg(w, http.StatusBadRequest,
-			fmt.Sprintf("stage %q has no backend mapping and request did not specify model", rc.Stage))
-		return
-	}
-
-	if stage.CaptureIO {
-		rc.CaptureIO = true
-		rc.RequestContent = string(body)
 	}
 
 	// Apply stage-level inference policy.
 	if stage.ReasoningEffort != "" {
 		params.ReasoningEffort = shared.ReasoningEffort(stage.ReasoningEffort)
-	}
-	if stage.Prompt != "" {
-		applyStagePrompt(&params, stage.Prompt)
 	}
 
 	if peek.Stream {
@@ -196,12 +162,56 @@ func (h *proxyHandler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 	h.serveNonStreaming(w, r, rc, backendName, params)
 }
 
+func (h *proxyHandler) resolveStage(ctx context.Context, rc *requestContext, model string, body []byte, compatible func(*backends.Backend) bool) (*stages.Stage, string, int, error) {
+	if rc.Stage == "" {
+		return nil, "", http.StatusBadRequest, errors.New("stage is required (set X-Orla-Stage or metadata.orla.stage)")
+	}
+
+	stage, err := h.deps.Stages.GetOrCreate(ctx, rc.Stage)
+	if err != nil {
+		return nil, "", http.StatusInternalServerError, err
+	}
+
+	backendName := stage.Backend
+	// A shadow request selects a mapping variant. When the variant
+	// overrides this stage, its backend wins over the live mapping and
+	// the stage mapper, since a variant is an explicit per-request
+	// pin. A stage absent from the variant falls through.
+	variantOverride := false
+	if rc.Mapping != "" && h.deps.Mappings != nil {
+		if override, ok := h.deps.Mappings.Resolve(ctx, rc.Mapping, rc.Stage); ok {
+			backendName = override
+			variantOverride = true
+		}
+	}
+	if !variantOverride {
+		if decided, ok := h.askStageMapper(ctx, rc, backendName, compatible); ok {
+			backendName = decided
+		}
+	}
+	if backendName == "" {
+		// Fall back to the client-supplied model field if the stage
+		// has no mapping yet.
+		backendName = model
+	}
+	if backendName == "" {
+		return nil, "", http.StatusBadRequest, fmt.Errorf("stage %q has no backend mapping and request did not specify model", rc.Stage)
+	}
+
+	if stage.CaptureIO {
+		rc.CaptureIO = true
+		rc.RequestContent = string(body)
+	}
+
+	return stage, backendName, 0, nil
+}
+
 // askStageMapper asks the stage mapper which backend should serve
 // this request and reports whether it chose one. Any failure falls
 // back to the static mapping, so a broken mapper service degrades
 // routing rather than availability. A decision naming a backend the
 // proxy did not offer is treated the same way.
-func (h *proxyHandler) askStageMapper(ctx context.Context, rc *requestContext, current string) (string, bool) {
+func (h *proxyHandler) askStageMapper(ctx context.Context, rc *requestContext, current string, compatible func(*backends.Backend) bool) (string, bool) {
 	if h.deps.StageMapper == nil {
 		return "", false
 	}
@@ -210,7 +220,7 @@ func (h *proxyHandler) askStageMapper(ctx context.Context, rc *requestContext, c
 		return "", false
 	}
 
-	candidates := h.mapperCandidates()
+	candidates := h.mapperCandidates(compatible)
 	if len(candidates) == 0 {
 		return "", false
 	}
@@ -246,15 +256,15 @@ func (h *proxyHandler) askStageMapper(ctx context.Context, rc *requestContext, c
 	return "", false
 }
 
-// mapperCandidates lists every LLM backend the mapper may choose,
+// mapperCandidates lists compatible LLM backends the mapper may choose,
 // priced the way the completion will be billed. A live polled price
 // wins over the static columns.
-func (h *proxyHandler) mapperCandidates() []mappings.Candidate {
+func (h *proxyHandler) mapperCandidates(compatible func(*backends.Backend) bool) []mappings.Candidate {
 	stats := h.deps.Scheduler.Stats()
 	candidates := make([]mappings.Candidate, 0, len(stats))
 	for _, s := range stats {
 		b, ok := h.deps.Scheduler.BackendOf(s.Backend)
-		if !ok || b.Kind != backends.KindLLM {
+		if !ok || b.Kind != backends.KindLLM || (compatible != nil && !compatible(b)) {
 			continue
 		}
 		in, out := b.InputCostPerMtoken, b.OutputCostPerMtoken
@@ -318,27 +328,6 @@ func reattachJSONSchema(params *openai.ChatCompletionNewParams, body []byte) err
 	}
 	params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONSchema: &js}
 	return nil
-}
-
-// applyStagePrompt substitutes the stage's prompt for the request's
-// leading instruction message, the system or developer message SDKs use
-// for instructions. It replaces that message in place and keeps its
-// role, or prepends a system message when the first message is neither.
-// The rest of the conversation is left untouched, so a tool-calling loop
-// keeps its scratchpad and only the instructions change. The caller
-// guarantees prompt is non-empty.
-func applyStagePrompt(params *openai.ChatCompletionNewParams, prompt string) {
-	if len(params.Messages) > 0 {
-		switch {
-		case params.Messages[0].OfSystem != nil:
-			params.Messages[0] = openai.SystemMessage(prompt)
-			return
-		case params.Messages[0].OfDeveloper != nil:
-			params.Messages[0] = openai.DeveloperMessage(prompt)
-			return
-		}
-	}
-	params.Messages = append([]openai.ChatCompletionMessageParamUnion{openai.SystemMessage(prompt)}, params.Messages...)
 }
 
 func (h *proxyHandler) serveNonStreaming(w http.ResponseWriter, r *http.Request, rc *requestContext, backendName string, params openai.ChatCompletionNewParams) {
@@ -683,6 +672,11 @@ const unregisteredBackendLabel = "unregistered"
 // statusForSchedulerErr classifies a scheduler acquire error into an
 // HTTP response and a metric reason.
 func statusForSchedulerErr(w http.ResponseWriter, err error, backendName string, metrics ProxyMetrics) {
+	status, err := schedulerFailure(w, err, backendName, metrics)
+	writeError(w, status, err)
+}
+
+func schedulerFailure(w http.ResponseWriter, err error, backendName string, metrics ProxyMetrics) (int, error) {
 	// Every branch below except unknown_backend labels the metric with
 	// backendName verbatim. That is safe only because Scheduler.Acquire
 	// returns ErrUnknownBackend from the registry lookup before it ever
@@ -692,34 +686,34 @@ func statusForSchedulerErr(w http.ResponseWriter, err error, backendName string,
 	// unregisteredBackendLabel. Preserve that ordering in the scheduler or
 	// this becomes an unbounded-cardinality hole.
 	reason := "internal_error"
+	status := http.StatusInternalServerError
 	metricBackend := backendName
 	_, isCircuitOpen := errors.AsType[*scheduler.CircuitOpenError](err)
 	switch {
 	case errors.Is(err, scheduler.ErrUnknownBackend):
 		reason = "unknown_backend"
 		metricBackend = unregisteredBackendLabel
-		writeError(w, http.StatusBadGateway, fmt.Errorf("backend %q is not registered", backendName))
+		status = http.StatusBadGateway
+		err = fmt.Errorf("backend %q is not registered", backendName)
 	case isCircuitOpen:
 		reason = "circuit_open"
 		// Backend is failing fast. Signal "retry later" with 503 rather than
 		// a generic 500. Retry-After mirrors the breaker's open window.
 		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusServiceUnavailable, err)
+		status = http.StatusServiceUnavailable
 	case errors.Is(err, scheduler.ErrWrongKind):
 		reason = "wrong_kind"
-		writeError(w, http.StatusInternalServerError, err)
 	case errors.Is(err, context.Canceled):
 		reason = "canceled"
-		writeError(w, http.StatusRequestTimeout, err)
+		status = http.StatusRequestTimeout
 	case errors.Is(err, context.DeadlineExceeded):
 		reason = "deadline_exceeded"
-		writeError(w, http.StatusRequestTimeout, err)
-	default:
-		writeError(w, http.StatusInternalServerError, err)
+		status = http.StatusRequestTimeout
 	}
 	if metrics != nil {
 		metrics.IncSchedulerRejection(metricBackend, reason)
 	}
+	return status, err
 }
 
 func writeUpstreamError(w http.ResponseWriter, err error) {
