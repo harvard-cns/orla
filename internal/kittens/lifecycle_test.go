@@ -1,0 +1,47 @@
+package kittens_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"github.com/harvard-cns/orla/internal/kittens"
+	"github.com/harvard-cns/orla/internal/storage"
+)
+
+func TestFailedCreateReleasesName(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
+	ctx := t.Context()
+	database, err := postgres.Run(ctx, "postgres:17", postgres.BasicWaitStrategies())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = database.Terminate(context.Background()) })
+	dsn, err := database.ConnectionString(ctx, "sslmode=disable")
+	require.NoError(t, err)
+	store, err := storage.Open(ctx, storage.OpenConfig{DatabaseURL: dsn})
+	require.NoError(t, err)
+	t.Cleanup(store.Close)
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "unavailable", http.StatusBadRequest) }))
+	defer worker.Close()
+	t.Setenv("OPEN_SANDBOX_DOMAIN", strings.TrimPrefix(worker.URL, "http://"))
+	t.Setenv("OPEN_SANDBOX_PROTOCOL", "http")
+	router := chi.NewRouter()
+	kittens.Register(router, store.Pool(), "key")
+	call := func(method, path, body string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer key")
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		return res.Code
+	}
+	require.Equal(t, http.StatusBadGateway, call("POST", "/v1/sprites", `{"name":"research"}`))
+	require.Equal(t, http.StatusNotFound, call("GET", "/v1/sprites/research", ""))
+	require.Equal(t, http.StatusBadGateway, call("POST", "/v1/sprites", `{"name":"research"}`))
+}

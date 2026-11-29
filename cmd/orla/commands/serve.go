@@ -19,6 +19,7 @@ import (
 	"github.com/harvard-cns/orla/internal/backends"
 	"github.com/harvard-cns/orla/internal/config"
 	"github.com/harvard-cns/orla/internal/costs"
+	"github.com/harvard-cns/orla/internal/kittens"
 	"github.com/harvard-cns/orla/internal/mappings"
 	"github.com/harvard-cns/orla/internal/metrics"
 	"github.com/harvard-cns/orla/internal/provider"
@@ -111,6 +112,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		AuditMetrics:      m,
 		BodyLimitMetrics:  m,
 	})
+	kittens.Register(srv.Router(), store.Pool(), os.Getenv("ORLA_KITTEN_TOKEN"))
 	api.RegisterStageRoutes(srv.Router(), stageRegistry)
 	api.RegisterMappingRoutes(srv.Router(), mappingRegistry)
 	api.RegisterSchedulerRoutes(srv.Router(), api.SchedulerDeps{

@@ -175,6 +175,10 @@ func requireJSONMiddleware(router chi.Router, audit ControlPlaneAuditMetrics) fu
 				next.ServeHTTP(w, r)
 				return
 			}
+			if r.Method == http.MethodPost && r.ContentLength == 0 && router.Find(chi.NewRouteContext(), r.Method, routingPath(r)) == "/v1/sprites/{name}/checkpoints/{checkpoint}/restore" {
+				next.ServeHTTP(w, r)
+				return
+			}
 			declared := r.Header.Get("Content-Type")
 			mediaType, _, err := mime.ParseMediaType(declared)
 			if err != nil || mediaType != "application/json" {
