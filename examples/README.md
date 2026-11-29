@@ -1,8 +1,8 @@
 # Examples
 
-Start with the [Orla quickstart](../docs/quickstart.md). Run each example from
-its own directory with [uv](https://docs.astral.sh/uv/) and the included lockfile.
+Start with the [Orla quickstart](../docs/quickstart.md). Follow the setup instructions for each example.
 
+- [Managed agents in Kittens](kittens/README.md). Run an agent on an Orla worker and read its saved result.
 - [ReAct tool loop](react/README.md). Run one catalog tool with Pydantic Deep Agents.
 - [HotpotQA](hotpotqa-distractor/README.md). Route three stages of a fixed question-answering pipeline and submit feedback.
 - [Stage capture](capture-io/README.md). Inspect the requests and responses for one workflow run.
