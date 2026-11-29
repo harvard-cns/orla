@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
+
 	"github.com/harvard-cns/orla/internal/kittens"
 )
 
@@ -33,4 +36,20 @@ func TestKittenAccess(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnavailableDatabase(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://localhost/test")
+	require.NoError(t, err)
+	pool.Close()
+
+	router := chi.NewRouter()
+	kittens.Register(router, pool, "key")
+	req := httptest.NewRequest(http.MethodGet, "/v1/sprites", nil)
+	req.Header.Set("Authorization", "Bearer key")
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+
+	require.Equal(t, http.StatusInternalServerError, res.Code)
+	require.Equal(t, "Internal Server Error\n", res.Body.String())
 }

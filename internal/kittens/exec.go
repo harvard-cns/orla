@@ -20,15 +20,15 @@ import (
 func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	ctx := r.Context()
-	id, err := s.id(ctx, name)
+	id, err := s.sandboxID(ctx, name)
 	if err != nil {
-		fail(w, err)
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	if !websocket.IsWebSocketUpgrade(r) {
 		rows, err := s.db.Query(ctx, "SELECT id,program,tty,created_at FROM kitten_sessions WHERE kitten=$1 ORDER BY created_at", name)
 		if err != nil {
-			fail(w, err)
+			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
 		defer rows.Close()
@@ -36,26 +36,26 @@ func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var v sprites.Session
 			if err = rows.Scan(&v.ID, &v.Command, &v.TTY, &v.Created); err != nil {
-				fail(w, err)
+				writeError(w, http.StatusInternalServerError, err)
 				return
 			}
 			list = append(list, v)
 		}
 		if err = rows.Err(); err != nil {
-			fail(w, err)
+			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		reply(w, http.StatusOK, map[string]any{"sessions": list})
+		writeJSON(w, http.StatusOK, map[string]any{"sessions": list})
 		return
 	}
 	kitten, err := sb.ConnectSandbox(ctx, s.config, id)
 	if err != nil {
-		fail(w, err)
+		writeError(w, http.StatusBadGateway, err)
 		return
 	}
 	ep, err := kitten.GetEndpoint(ctx, sb.DefaultExecdPort)
 	if err != nil {
-		fail(w, err)
+		writeError(w, http.StatusBadGateway, err)
 		return
 	}
 	base := s.config.RewriteEndpointURL(s.config.GetProtocol() + "://" + ep.Endpoint)
@@ -73,7 +73,7 @@ func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 	if attach {
 		err = s.db.QueryRow(ctx, "SELECT tty FROM kitten_sessions WHERE kitten=$1 AND id=$2", name, sid).Scan(&tty)
 		if err != nil {
-			fail(w, err)
+			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
 	} else {
@@ -99,14 +99,14 @@ func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 		payload, _ := json.Marshal(map[string]string{"command": command, "cwd": q.Get("dir")})
 		req, err := http.NewRequestWithContext(ctx, "POST", base+"/pty", bytes.NewReader(payload))
 		if err != nil {
-			fail(w, err)
+			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
 		req.Header = headers.Clone()
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := (&http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
 		if err != nil {
-			fail(w, err)
+			writeError(w, http.StatusBadGateway, err)
 			return
 		}
 		defer func() { _ = resp.Body.Close() }()
@@ -120,7 +120,7 @@ func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 		sid = session.ID
 		_, err = s.db.Exec(ctx, "INSERT INTO kitten_sessions(kitten,id,program,tty) VALUES($1,$2,$3,$4)", name, sid, argv[0], tty)
 		if err != nil {
-			fail(w, err)
+			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -137,7 +137,7 @@ func (s *server) exec(w http.ResponseWriter, r *http.Request) {
 		_ = resp.Body.Close()
 	}
 	if err != nil {
-		fail(w, err)
+		writeError(w, http.StatusBadGateway, err)
 		return
 	}
 	defer func() { _ = remote.Close() }()

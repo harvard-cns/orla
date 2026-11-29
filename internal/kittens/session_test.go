@@ -60,6 +60,10 @@ func TestReconnectAndRestore(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Name() != name {
 		t.Fatalf("list: %v, %v", list, err)
 	}
+	info, err := client.GetSprite(ctx, name)
+	if err != nil || info.Name() != name {
+		t.Fatalf("get sprite: %v, %v", info, err)
+	}
 	arg := "space and 'quote' and $(echo expanded)"
 	echo := k.CommandContext(ctx, "printf", "%s\n", arg)
 	if out, err := echo.Output(); err != nil || string(out) != arg+"\n" {

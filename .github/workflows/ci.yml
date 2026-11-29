@@ -34,7 +34,19 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: lychee
+      - name: Start disposable kitten worker
+        run: |
+          python3 -m venv "$RUNNER_TEMP/worker"
+          source "$RUNNER_TEMP/worker/bin/activate"
+          pip install --quiet opensandbox-server==1.2.1
+          config="$RUNNER_TEMP/opensandbox.toml"
+          opensandbox-server init-config "$config" --example docker
+          OPENSANDBOX_INSECURE_SERVER=YES opensandbox-server --config "$config" > "$RUNNER_TEMP/worker.log" 2>&1 &
+          curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/v1/sandboxes >/dev/null || { cat "$RUNNER_TEMP/worker.log"; exit 1; }
       - name: Check (build + test -race + lint + links)
+        env:
+          ORLA_KITTEN_TEST_WORKER: 127.0.0.1:8080
+          OPEN_SANDBOX_PROTOCOL: http
         run: just check
       - name: Upload coverage
         uses: codecov/codecov-action@v7
