@@ -5,11 +5,44 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
+
+	"github.com/google/uuid"
 	"strings"
 
 	sandbox "github.com/alibaba/OpenSandbox/sdks/sandbox/go"
 	"github.com/spf13/cobra"
 )
+
+const kittenNameKey = "orla-kitten-name"
+
+var kittenNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+
+func resolveKitten(ctx context.Context, manager *sandbox.SandboxManager, ref string) (string, error) {
+	if _, err := uuid.Parse(ref); err == nil {
+		return ref, nil
+	}
+	matches, err := manager.ListSandboxInfos(ctx, sandbox.ListOptions{Metadata: map[string]string{kittenNameKey: ref}, PageSize: 2})
+	if err != nil {
+		return "", err
+	}
+	switch len(matches.Items) {
+	case 0:
+		return "", nil
+	case 1:
+		return matches.Items[0].ID, nil
+	default:
+		return "", fmt.Errorf("multiple kittens named %q; select an ID from kitten list", ref)
+	}
+}
+
+func kittenID(cmd *cobra.Command, manager *sandbox.SandboxManager, ref string) (string, error) {
+	id, err := resolveKitten(cmd.Context(), manager, ref)
+	if err == nil && id == "" {
+		return "", fmt.Errorf("unknown kitten %q", ref)
+	}
+	return id, err
+}
 
 func newKittenCmd() *cobra.Command {
 	config := sandbox.ConnectionConfig{}
@@ -17,9 +50,29 @@ func newKittenCmd() *cobra.Command {
 	root := &cobra.Command{Use: "kitten", Short: "Run agents in persistent OpenSandbox environments"}
 	var image, snapshot string
 	create := &cobra.Command{
-		Use: "create", Short: "Create a kitten and print its ID", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		Use: "create [NAME]", Short: "Create a kitten and print its ID", Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := sandbox.SandboxCreateOptions{Image: image, SnapshotID: snapshot, ManualCleanup: true}
+			if image == "" && snapshot == "" {
+				opts.Image = "python:3.12-slim"
+			}
+			if len(args) == 1 {
+				name := args[0]
+				if !kittenNamePattern.MatchString(name) {
+					return fmt.Errorf("use a name of up to 63 lowercase letters, digits, or hyphens starting with a letter")
+				}
+				if _, err := uuid.Parse(name); err == nil {
+					return fmt.Errorf("choose a name other than a sandbox ID")
+				}
+				id, err := resolveKitten(cmd.Context(), manager, name)
+				if err != nil {
+					return err
+				}
+				if id != "" {
+					return fmt.Errorf("kitten %q already exists", name)
+				}
+				opts.Metadata = map[string]string{kittenNameKey: name}
+			}
 			kitten, err := sandbox.CreateSandbox(cmd.Context(), config, opts)
 			if err != nil {
 				return err
@@ -28,16 +81,20 @@ func newKittenCmd() *cobra.Command {
 			return err
 		},
 	}
-	create.Flags().StringVar(&image, "image", "", "Container image")
+	create.Flags().StringVar(&image, "image", "", "Container image (default python:3.12-slim)")
 	create.Flags().StringVar(&snapshot, "snapshot", "", "Ready snapshot ID to restore")
-	create.MarkFlagsOneRequired("image", "snapshot")
+
 	create.MarkFlagsMutuallyExclusive("image", "snapshot")
 	root.AddCommand(create)
 	var envNames []string
 	execCmd := &cobra.Command{
-		Use: "exec ID -- PROGRAM [ARGS...]", Short: "Run a program and stream its output", Args: cobra.MinimumNArgs(2),
+		Use: "exec NAME|ID -- PROGRAM [ARGS...]", Short: "Run a program and stream its output", Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			kitten, err := sandbox.ConnectSandbox(cmd.Context(), config, args[0])
+			id, err := kittenID(cmd, manager, args[0])
+			if err != nil {
+				return err
+			}
+			kitten, err := sandbox.ConnectSandbox(cmd.Context(), config, id)
 			if err != nil {
 				return err
 			}
@@ -77,7 +134,7 @@ func newKittenCmd() *cobra.Command {
 					return err
 				}
 				for _, item := range list.Items {
-					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\n", item.ID, item.Status.State); err != nil {
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", item.ID, item.Status.State, item.Metadata[kittenNameKey]); err != nil {
 						return err
 					}
 				}
@@ -88,9 +145,13 @@ func newKittenCmd() *cobra.Command {
 		},
 	})
 	root.AddCommand(&cobra.Command{
-		Use: "checkpoint ID", Short: "Request a filesystem snapshot and print its ID", Args: cobra.ExactArgs(1),
+		Use: "checkpoint NAME|ID", Short: "Request a filesystem snapshot and print its ID", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			info, err := manager.CreateSnapshot(cmd.Context(), args[0], sandbox.CreateSnapshotRequest{})
+			id, err := kittenID(cmd, manager, args[0])
+			if err != nil {
+				return err
+			}
+			info, err := manager.CreateSnapshot(cmd.Context(), id, sandbox.CreateSnapshotRequest{})
 			if err != nil {
 				return err
 			}
@@ -109,17 +170,26 @@ func newKittenCmd() *cobra.Command {
 			return err
 		},
 	})
+	root.AddCommand(&cobra.Command{
+		Use: "rm-checkpoint SNAPSHOT", Short: "Delete a filesystem snapshot", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error { return manager.DeleteSnapshot(cmd.Context(), args[0]) },
+	})
 	for _, action := range []struct {
 		use, short string
 		run        func(context.Context, string) error
 	}{
-		{"pause ID", "Pause a kitten", manager.PauseSandbox},
-		{"resume ID", "Resume a kitten", manager.ResumeSandbox},
-		{"rm-checkpoint SNAPSHOT", "Delete a filesystem snapshot", manager.DeleteSnapshot},
-		{"rm ID", "Delete a kitten", manager.KillSandbox},
+		{"pause NAME|ID", "Pause a kitten", manager.PauseSandbox},
+		{"resume NAME|ID", "Resume a kitten", manager.ResumeSandbox},
+		{"rm NAME|ID", "Delete a kitten", manager.KillSandbox},
 	} {
 		root.AddCommand(&cobra.Command{Use: action.use, Short: action.short, Args: cobra.ExactArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error { return action.run(cmd.Context(), args[0]) },
+			RunE: func(cmd *cobra.Command, args []string) error {
+				id, err := kittenID(cmd, manager, args[0])
+				if err != nil {
+					return err
+				}
+				return action.run(cmd.Context(), id)
+			},
 		})
 	}
 	return root
