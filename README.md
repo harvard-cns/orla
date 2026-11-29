@@ -58,9 +58,9 @@ run the [Pydantic Deep Agents example](examples/react/README.md).
 
 Use Kittens to run agents in named Linux sandboxes on your own infrastructure. You can reconnect to a running terminal or checkpoint an agent’s files and restore them in a replacement sandbox. Kittens is an open-source alternative to [Fly.io’s Sprites](https://fly.io/sprites/).
 
-In the proposed pool, four agents need to run on three worker slots. With one slot kept spare, two agents run while two wait. When Olive gives up its slot, Hazel takes the next turn. The current API supports checkpoint and restore. Releasing a slot while keeping the saved state for later use is a proposed extension.
+In the proposed pool, four agents share three slots. Hazel waits while Luna, Olive, and Cleo run. After Olive saves its state and stops, Hazel takes its slot. Today you can checkpoint and restore kittens. Releasing a worker while retaining a frozen agent is a proposed extension.
 
-![Four agents share three worker slots. Luna keeps running, Olive stops after saving its state, and Hazel starts in an available slot.](share/kitten-pool.png)
+![Hazel replaces Olive in slot 2. All three slots are occupied in both turns.](share/kitten-pool.png)
 
 In this terminal demo, we save a checkpoint of the `olive` kitten while its notes contain `draft`. We change the notes to `revised`, restore the checkpoint, and read `draft` from the replacement sandbox.
 
