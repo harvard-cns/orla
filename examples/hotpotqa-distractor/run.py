@@ -1,17 +1,7 @@
-"""Run the HotpotQA distractor agent, score answer F1, and feed each score back
-to Orla so it can adapt the per-stage routing.
+"""Run the HotpotQA distractor benchmark and post answer scores to Orla.
 
-Every question is appended to a JSONL trace holding its score and the token
-counts of all three calls. The trace doubles as a resume log, so re-running
-after an interruption picks up where it stopped, and as the workload input for
-the energy-pricing examples.
-
-    uv run run.py                  # 10 validation questions
-    N=all CONCURRENCY=12 uv run run.py   # the full validation split
-
-Environment: ORLA_BASE_URL (default http://localhost:8081/v1), ORLA_API
-(default http://localhost:8081), N (sample size or "all"), CONCURRENCY
-(parallel questions), TRACE (output path).
+Run with `just run`. Environment: ORLA_API, ORLA_BASE_URL, ORLA_MAX_TOKENS,
+N, CONCURRENCY, TRACE.
 """
 
 from __future__ import annotations
@@ -128,8 +118,6 @@ def answer_one(agent: HotpotAgent, ex: dict) -> TraceRecord:
         raise
 
     score = f1(pred, ex["answer"])
-    # Broadcast the task reward to every stage that produced this answer, a
-    # simple credit assignment that lets Orla score each stage's backend.
     for call in calls:
         post_feedback(call.completion_id, call.stage, score)
 
@@ -161,8 +149,7 @@ def main() -> None:
         futures = [pool.submit(answer_one, agent, ex) for ex in todo]
         with TRACE_PATH.open("a") as f:
             for i, future in enumerate(as_completed(futures), 1):
-                # One question failing upstream must not end the run. The
-                # question stays out of the trace, so a later resume retries it.
+                # Leave failures out of the trace so a later run can retry them.
                 try:
                     record = future.result()
                 except Exception as e:

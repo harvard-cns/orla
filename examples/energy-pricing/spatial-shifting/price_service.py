@@ -1,19 +1,6 @@
-"""Serves each region's electricity price as an Orla cost source.
+"""Serve recorded regional electricity prices on a replay clock.
 
-One endpoint per grid hub, each answering the contract Orla polls for:
-
-    GET /price/caiso-np15
-    {"input_cost_per_mtoken": 0.0021, "output_cost_per_mtoken": 0.021}
-
-Prices come from recorded five-minute locational marginal prices, converted
-from dollars per megawatt-hour into dollars per million tokens through an
-assumed energy cost per token. The service holds a virtual clock so a run can
-replay thirteen hours of price movement in a couple of minutes: POST /clock
-advances it to a given interval and every /price response moves with it.
-
-Run it with `just prices` (uvicorn on :9100).
-
-Environment: DATA (path to the hub CSV), JOULES_PER_PROMPT_TOKEN,
+Run with `just prices`. Environment: DATA, JOULES_PER_PROMPT_TOKEN,
 JOULES_PER_COMPLETION_TOKEN.
 """
 
@@ -29,17 +16,11 @@ from pydantic import BaseModel
 
 DATA = Path(os.environ.get("DATA", "../data/hub_lmps_2026-07-17.csv"))
 
-# Energy drawn per token, including datacenter overhead. Prefill is far cheaper
-# per token than decode because it batches. Both values scale every cost
-# linearly and cancel out of the percentage savings, so treat them as declared
-# parameters rather than measurements.
 JOULES_PER_PROMPT_TOKEN = float(os.environ.get("JOULES_PER_PROMPT_TOKEN", "0.05"))
 JOULES_PER_COMPLETION_TOKEN = float(os.environ.get("JOULES_PER_COMPLETION_TOKEN", "0.5"))
 
 JOULES_PER_MWH = 3.6e9
 
-# The hub identifiers in the data are grid operator codes. These are the names
-# the experiment registers as Orla backends.
 REGIONS = {
     "caiso-np15": "TH_NP15_GEN-APND",
     "isone-hub": ".H.INTERNAL_HUB",

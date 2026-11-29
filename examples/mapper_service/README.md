@@ -1,49 +1,29 @@
-# A dynamic stage mapper for Orla
+# Dynamic stage mapper
 
-A stage normally routes to the backend set with `orlactl stage map`, a
-choice that holds until someone changes it. A dynamic stage mapper
-makes the choice per request instead: Orla POSTs the stage, its tags,
-and every candidate backend with live prices and queue state, and the
-mapper answers with the backend to use. This service is the smallest
-useful mapper, the cheapest healthy backend wins.
+Choose the healthy backend with the lowest input price. Use an empty backend
+name to decline if no healthy candidate has a price. Orla then uses the saved
+stage mapping.
 
-The wire contract is one endpoint. Orla sends:
-
-```json
-{
-  "stage": "hop",
-  "tags": {"tenant": "acme"},
-  "current": "gpt4o",
-  "candidates": [
-    {"name": "gpt4o", "quality": 0.9, "input_cost_per_mtoken": 2.5,
-     "output_cost_per_mtoken": 10.0, "queue_depth": 0, "in_flight": 1,
-     "capacity": 8, "circuit": "closed"}
-  ]
-}
-```
-
-The service answers `{"backend": "gpt4o"}`, or `{"backend": ""}` to
-decline, which routes the stage by its static mapping. Any timeout or
-error also falls back to the static mapping, so this service can crash
-without taking requests down with it.
-
-## Run
+Start the mapper service on port 8091.
 
 ```bash
 just run
 ```
 
-Point Orla at it, and every stage starts following the prices:
+Follow the [quickstart](../../docs/quickstart.md) to start Orla. Register at least
+two backends with different input prices to compare routing decisions. Set
+`--url` to the mapper endpoint and `--timeout-ms` to its decision deadline.
 
 ```bash
 orlactl stage mapper set --url http://127.0.0.1:8091/v1/map --timeout-ms 50
 ```
 
-`orlactl stage mapper show` prints the active mapper and
-`orlactl stage mapper disable` reverts to static routing. Decisions
-are counted by outcome in `orla_stage_mapper_decisions_total` on
-Orla's `/metrics`.
+Send a staged inference request and inspect the backend in the response. Clear
+the mapper configuration to return to static routing.
 
-The [spatial-shifting](../energy-pricing/spatial-shifting/README.md)
-experiment uses the same contract to route a workload between grid
-regions by live electricity price.
+```bash
+orlactl stage mapper disable
+```
+
+See the [mapper contract](../../docs/proxy.md#dynamic-stage-mapper) for the
+request fields and metrics.

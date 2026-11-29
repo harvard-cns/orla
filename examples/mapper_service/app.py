@@ -1,16 +1,6 @@
-"""A minimal dynamic stage mapper for Orla.
+"""Map stages to the healthy backend with the lowest known input price.
 
-Orla POSTs the routing context for a stage to /v1/map on every
-request. This service answers with the backend to serve it. The rule
-here is the cheapest healthy backend: among candidates whose
-circuit is closed, the one with the lowest input price wins, and
-candidates without a price are skipped. When nothing qualifies the
-mapper declines with an empty backend, and the stage routes by its
-static mapping.
-
-Run it with `just run` (uvicorn on :8091), point Orla at it with
-`orlactl stage mapper set --url http://127.0.0.1:8091/v1/map`,
-and watch stages follow the prices.
+Run with `just run`.
 """
 
 from __future__ import annotations

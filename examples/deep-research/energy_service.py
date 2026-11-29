@@ -1,23 +1,6 @@
-"""Serves a serving profile's energy draw as an Orla cost source.
+"""Serve token energy costs by serving profile.
 
-A profile is one way of serving one model, covering the GPU, the inference
-engine, the quantization, the batch size, and the context length. Energy per
-token varies by five to ten times across those choices, so the profile carries
-the joules per token figure.
-
-    GET /price/llama-8b-a100-vllm
-    {"input_cost_per_mtoken": 0.00108, "output_cost_per_mtoken": 0.0064}
-
-Orla polls `/price` and records the electricity cost of every completion. The
-harness reads `/energy` for the joules figures and checks its own arithmetic
-against what Orla accounted.
-
-Every number in `profiles.json` is a placeholder carrying `"measured": false`.
-Replacing that file with measured joules per token is the whole integration.
-
-Run it with `just energy` (uvicorn on :9300).
-
-Environment: PROFILES (path to the profile table).
+Run with `just energy`. Environment: PROFILES.
 """
 
 from __future__ import annotations

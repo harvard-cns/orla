@@ -1,23 +1,6 @@
-"""Capture the request and response of every stage of one workflow run, then
-read the captured content back from Orla and print it per stage.
+"""Capture and print the requests and responses for a two-stage workflow.
 
-    uv run run.py
-
-The example is a two-stage agent, retrieve -> answer. The retrieve stage lists
-the facts needed to answer a question, and the answer stage writes the answer
-from those facts. Both calls carry the same workflow run id, so Orla groups them,
-and both are tagged with their stage.
-
-The script turns capture_io on for both stages, runs one question, then reads the
-captured input and output back through GET /api/v1/workflows/{run}/completions.
-Capture shows exactly what the retrieve stage produced and what the answer stage
-received, which is how you tell a retrieval miss from a composer mistake.
-
-Prerequisite: a running Orla daemon with the retrieve and answer stages mapped to
-a backend (orlactl stage map retrieve <backend>). Capture is left on afterward,
-turn it off with `orlactl stage capture <stage> off`. Environment: ORLA_BASE_URL
-(default http://localhost:8081/v1), ORLA_API (default http://localhost:8081),
-ORLA_MAX_TOKENS (per-call output cap, default 1024).
+Run with `just run`. Environment: ORLA_API, ORLA_BASE_URL, ORLA_MAX_TOKENS.
 """
 
 from __future__ import annotations
@@ -51,9 +34,6 @@ class CapturedIO(BaseModel):
 
 
 class Agent:
-    """Runs one question through retrieve -> answer. Both calls share a workflow
-    run id so Orla groups them, and each is tagged with its stage."""
-
     def __init__(self, run_id: str, base_url: str = BASE_URL) -> None:
         self._client = OpenAI(base_url=base_url, api_key="orla")
         self._run_id = run_id
@@ -112,9 +92,9 @@ def main() -> None:
             set_capture(stage, True)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            print("stages not found. map them to a backend first:")
-            print("  for s in retrieve answer; do orlactl stage map $s <backend>; done")
-            return
+            raise SystemExit(
+                "Map the retrieve and answer stages before running this example."
+            ) from e
         raise
     print(f"capture on for {', '.join(STAGES)}\n")
 
@@ -124,8 +104,7 @@ def main() -> None:
     print(f"answer:       {final}")
     print(f"workflow run: {run_id}\n")
 
-    # The capture write is async, so give the batch writer time to flush before
-    # reading the run back.
+    # Wait for Orla's background writer to flush the capture records.
     rows: list[CapturedIO] = []
     for _ in range(20):
         rows = read_captured(run_id)
@@ -133,9 +112,8 @@ def main() -> None:
             break
         time.sleep(0.25)
 
-    if not rows:
-        print("no captured rows yet. confirm capture is on with `orlactl stage list`.")
-        return
+    else:
+        raise SystemExit("Timed out waiting for both captures. Check `orlactl stage list`.")
 
     for row in rows:
         print(f"=== {row.stage_id}  (completion {row.completion_id}) ===")

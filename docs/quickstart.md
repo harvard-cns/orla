@@ -186,4 +186,4 @@ Send another request on the `planning` stage to use the new backend.
 - [`docs/concepts.md`](concepts.md) for the model behind stages, backends, and the feedback loop.
 - [Inference proxy](proxy.md) for Chat Completions and the other [supported formats](proxy.md#inference-formats).
 - [`docs/storage.md`](storage.md) for the Postgres schema your mapper reads from.
-- [ReAct tool loop](../examples/react/README.md) for a PydanticAI example with stage routing.
+- [ReAct tool loop](../examples/react/README.md) for a Pydantic Deep Agents example with stage routing.

@@ -1,13 +1,6 @@
-"""The stage mapper that routes the dynamic arm to the cheapest region.
+"""Choose the cheapest healthy region for dynamic stage mappings.
 
-Orla POSTs every routing decision here. Stages belonging to the dynamic
-arm are answered with the cheapest healthy candidate, priced by the
-live regional electricity price Orla itself is holding. Every other
-stage belongs to a pinned arm, so the mapper declines and the stage
-routes by its static mapping. The decline path is what lets one global
-mapper drive the experiment's five arms at once.
-
-Run it with `just mapper` (uvicorn on :8092).
+Run with `just mapper`.
 """
 
 from __future__ import annotations

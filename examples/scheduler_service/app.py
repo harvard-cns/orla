@@ -1,14 +1,6 @@
-"""A minimal external scheduling service for Orla.
+"""Admit the highest-priority request. Break ties by longest wait.
 
-Orla POSTs the pending queue for a backend to /v1/schedule/next whenever
-a worker slot frees. This service answers with the id of the request to
-admit next. The policy here is priority-first: the request with the
-highest tags["priority"] wins, ties broken by the longest wait. Anything
-without a priority tag is treated as priority 0.
-
-Run it with `just run` (uvicorn on :8090), point Orla at it with
-`orlactl scheduler policy set --url http://127.0.0.1:8090/v1/schedule/next`,
-and send competing requests to watch the order change.
+Run with `just run`.
 """
 
 from __future__ import annotations
@@ -56,8 +48,7 @@ def _priority(req: PendingRequest) -> int:
 
 @app.post("/v1/schedule/next", response_model=ScheduleResponse)
 def schedule_next(body: ScheduleRequest) -> ScheduleResponse:
-    # Highest priority first, then the longest wait. Orla only ever calls
-    # this with a non-empty pending list.
+    # Orla requests a decision only for a nonempty queue.
     best = max(body.pending, key=lambda r: (_priority(r), r.wait_ms))
     return ScheduleResponse(next=best.id)
 

@@ -1,73 +1,50 @@
-# Capturing stage I/O on Orla
+# Stage capture
 
-A two-stage agent that shows Orla's per-stage input and output capture. The agent
-answers a question with `retrieve -> answer`, where `retrieve` lists the facts a
-question needs and `answer` writes the answer from those facts. Every call goes
-through Orla's OpenAI-compatible endpoint tagged with its stage, and both calls
-share one workflow run id so Orla groups them.
+Run a two-stage question-answering example. Use `retrieve` to gather facts and
+`answer` to compose a response. Compare the captured output from the first
+stage with the input to the second.
 
-## What capture is for
+Follow the [quickstart](../../docs/quickstart.md) to register a Chat Completions
+backend. Use its name in place of `gpt-4o` if needed.
 
-The metadata Orla records on every call tells you a stage was slow or expensive.
-It does not tell you what the stage saw or produced. Capture fills that gap. When
-you turn `capture_io` on for a stage, Orla stores the request and response content
-of every call tagged with that stage, keyed by completion and grouped by workflow
-run. Reading a run back shows exactly what `retrieve` produced and what `answer`
-received, which is how you tell a retrieval miss from a composer mistake.
-
-Capture is off by default and stored in a separate table with its own access
-control and retention, so turning it on is a deliberate, reversible step.
-
-## Prerequisites
-
-A running Orla daemon with the two stages mapped to a backend. See the
-[quickstart](../../docs/quickstart.md) to register a backend, then point each
-stage at one:
+Map the fact-gathering stage.
 
 ```bash
-for stage in retrieve answer; do
-  orlactl stage map "$stage" <your-backend-name>
-done
+orlactl stage map retrieve gpt-4o
 ```
 
-## Run
+Map the answer stage.
 
 ```bash
-uv run run.py
+orlactl stage map answer gpt-4o
 ```
 
-The script turns `capture_io` on for both stages, runs one question, then reads
-the captured content back and prints the request and response for each stage. The
-output shows the facts `retrieve` produced and the same facts arriving in the
-`answer` stage's request.
-
-Environment variables: `ORLA_BASE_URL` (default `http://localhost:8081/v1`),
-`ORLA_API` (default `http://localhost:8081`), and `ORLA_MAX_TOKENS` (per-call
-output cap, default 1024).
-
-## Read a run yourself
-
-The script reads the run through the same endpoint you can call directly. Pass the
-workflow run id the script printed.
+Run the example. Expect an answer, a workflow run ID, and the captured request
+and response for each stage.
 
 ```bash
-curl 'http://localhost:8081/api/v1/workflows/<run-id>/completions'
+uv run --locked run.py
 ```
 
-The response is one object per captured stage, each with `stage_id`,
-`completion_id`, `request_content`, and `response_content`. A stage with capture
-off contributes no row, so the endpoint returns only the stages you opted in.
-
-## Turn capture off
-
-Capture stays on until you turn it off, so content keeps accruing for every call
-on those stages. Turn it off when you are done inspecting.
+Copy the printed workflow run ID in place of `RUN_ID` to read the same records
+from the API. Each record has a stage ID, a completion ID, and captured content.
 
 ```bash
-for stage in retrieve answer; do
-  orlactl stage capture "$stage" off
-done
+curl 'http://localhost:8081/api/v1/workflows/RUN_ID/completions'
 ```
 
-`orlactl stage list` shows which stages currently capture, under the `CAPTURE`
-column, so you can confirm nothing is left on.
+Turn off capture for `retrieve` when you finish inspecting the run.
+
+```bash
+orlactl stage capture retrieve off
+```
+
+Turn off capture for `answer` too.
+
+```bash
+orlactl stage capture answer off
+```
+
+Set `ORLA_API` and `ORLA_BASE_URL` if you use a different daemon address.
+The defaults are `http://localhost:8081` and `http://localhost:8081/v1`.
+Set `ORLA_MAX_TOKENS` to change the output limit from 1024.

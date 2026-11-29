@@ -1,9 +1,9 @@
 [project]
 name = "orla-example-react"
 version = "0.1.0"
-description = "A PydanticAI tool loop routed through one Orla stage."
-requires-python = ">=3.10"
-dependencies = ["pydantic-ai-slim[openai]==2.30.0"]
+description = "A Pydantic Deep Agents tool loop routed through one Orla stage."
+requires-python = ">=3.11.5"
+dependencies = ["pydantic-ai-slim[openai]==2.75.0", "pydantic-deep==0.4.2"]
 
 [dependency-groups]
 dev = [
@@ -13,7 +13,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]

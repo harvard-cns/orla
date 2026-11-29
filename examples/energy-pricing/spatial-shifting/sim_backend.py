@@ -1,17 +1,6 @@
-"""A stand-in inference backend that replays recorded token counts.
+"""Replay token counts from `sim:<prompt_tokens>:<completion_tokens>` system messages.
 
-The experiment measures routing, not answer quality, so running a real model
-would cost money and add noise without changing what is being measured. This
-server speaks enough of the OpenAI chat completions protocol for Orla to
-dispatch to it, and reports the token usage the caller asks for rather than
-whatever it would have generated.
-
-The caller states the usage to report in the system message, as
-`sim:<prompt_tokens>:<completion_tokens>`. Reporting exactly the recorded
-counts is what makes the policy arms comparable: every arm does identical
-work, so any cost difference between them comes from routing alone.
-
-Run it with `just backend` (uvicorn on :9200).
+Run with `just backend`.
 """
 
 from __future__ import annotations

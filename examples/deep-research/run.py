@@ -1,19 +1,8 @@
-"""Run BrowseComp-Plus through Orla and report what the answers cost.
+"""Run and score BrowseComp-Plus queries through Orla.
 
-Registers one Orla backend for the serving profile you name, priced by the
-energy service, and maps the team's two stages to it. Then it researches each
-query, scores the answer against the benchmark, and reports joules and seconds
-per answered question out of Orla's own accounting.
-
-    just energy      # the energy service, in its own terminal
-    uv run run.py
-
-Every knob lives in the environment, so a profiling sweep is a loop over env
-settings with the code untouched.
-
-Environment: ORLA_API, ORLA_BASE_URL, ENERGY_URL, PROFILE, UPSTREAM,
-UPSTREAM_MODEL, UPSTREAM_KEY_ENV, N (queries), CONCURRENCY, TRACE,
-TRACE_PLAINTEXT, plus the agent knobs in agent.py.
+Run with `just run`. Environment: ORLA_API, ENERGY_URL, PROFILE, UPSTREAM,
+UPSTREAM_MODEL, UPSTREAM_KEY_ENV, N, CONCURRENCY, TRACE, TRACE_PLAINTEXT.
+See agent.py for model and tool settings.
 """
 
 from __future__ import annotations
@@ -288,8 +277,6 @@ async def research_one(team: ResearchTeam, q: Query) -> TraceRecord:
     correct = pred == gold
     contains = gold in pred
 
-    # Broadcast the task reward to every stage that produced the answer, a
-    # simple credit assignment that lets Orla score each stage's backend.
     for call in out.calls:
         post_feedback(call.completion_id, call.stage, float(correct))
 
@@ -336,8 +323,6 @@ async def main() -> None:
     team = ResearchTeam(Corpus())
     print(f"{len(todo)} queries, profile {PROFILE}, model {UPSTREAM_MODEL}", flush=True)
 
-    # Jobs run concurrently and each one fans out to its own subagents, so the
-    # gate bounds jobs and MAX_SUBAGENTS bounds the fan-out within each.
     gate = asyncio.Semaphore(concurrency)
 
     async def guarded(q: Query) -> TraceRecord:
@@ -350,8 +335,7 @@ async def main() -> None:
     tasks = [asyncio.create_task(guarded(q)) for q in todo]
     with TRACE_PATH.open("a") as f:
         for i, task in enumerate(asyncio.as_completed(tasks), 1):
-            # One query failing upstream must not end the run. The query stays
-            # out of the trace, so a later resume retries it.
+            # Leave failures out of the trace so a later run can retry them.
             try:
                 record = await task
             except Exception as e:
@@ -543,7 +527,6 @@ def _print_state(energy: Energy, fresh: list[TraceRecord]) -> None:
     leaves the joules to the per-run table.
     """
     records = read_trace(TRACE_PATH)
-    # A run that covered the whole trace would only repeat the report above.
     if len(records) <= len(fresh):
         return
     profiles = Counter(r.profile or "unrecorded" for r in records)

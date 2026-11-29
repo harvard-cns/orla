@@ -1,59 +1,40 @@
-# Dynamic costs on Orla
+# Dynamic backend prices
 
-A toy cost service for Orla's `cost_source` feature. A backend
-usually carries static per-million-token costs. A backend whose price
-changes over time can instead carry a `cost_source` URL that Orla
-polls, and this service is the smallest thing that URL can point at.
+Serve input and output prices in USD per million tokens. Use the base price
+during the first half of each period. Use the base price multiplied by
+`PEAK_MULTIPLIER` during the second half.
 
-The service answers every GET with the contract Orla expects:
-
-```json
-{"input_cost_per_mtoken": 0.1, "output_cost_per_mtoken": 0.4}
-```
-
-The price alternates between an off-peak and a peak level, like
-time-of-use electricity pricing. The first half of each period serves
-the base price and the second half serves the base price times the
-peak multiplier, so Orla's recorded costs visibly move within a couple
-of polling rounds.
-
-## Run
+Start the price service on port 9090.
 
 ```bash
 just run
 ```
 
-The port is set by the `just run` recipe. The price itself is set by
-these environment variables.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `INPUT_COST` | 0.10 | Base input price in dollars per million tokens. |
-| `OUTPUT_COST` | 0.40 | Base output price in dollars per million tokens. |
-| `PERIOD` | 120 | Seconds in one full off-peak and peak cycle. |
-| `PEAK_MULTIPLIER` | 4.0 | How far the peak price rises above the base. |
-
-## Point a backend at it
-
-Register a backend with `--cost-source`, or patch an existing one.
-Orla polls the URL and prices every completion with the latest fetched
-value. The static cost columns are untouched and take over again if
-the source is cleared.
+Read the current prices from another terminal. Expect JSON with
+`input_cost_per_mtoken` and `output_cost_per_mtoken`.
 
 ```bash
-orlactl backend create --name my-llm \
-  --endpoint http://localhost:11434/v1 \
-  --model ollama:llama3.2:1b --api-key-env OLLAMA_API_KEY \
-  --max-concurrency 2 --cost-source http://127.0.0.1:9090/
+curl http://127.0.0.1:9090/
 ```
 
-The polling cadence defaults to 60s and is itself control-plane state,
-so you can shorten it while the daemon runs.
+Follow the [quickstart](../../docs/quickstart.md) to start Orla and register a
+backend. Set its cost source to the price service URL. Replace `gpt-4o` with
+your registered backend name if needed.
+
+```bash
+curl -X PATCH http://localhost:8081/api/v1/backends/gpt-4o \
+  -H 'Content-Type: application/json' \
+  -d '{"cost_source":"http://127.0.0.1:9090/"}'
+```
+
+Shorten the polling interval to see price changes sooner. Use the
+[proxy reference](../../docs/proxy.md#dynamic-cost-sources) for pricing
+and fallback behavior.
 
 ```bash
 orlactl costs policy set --refresh-interval 15s
 ```
 
-The [Dynamic Costs tutorial](https://orlaserver.github.io/#/v2/dynamic-costs)
-walks through the full loop, including watching the recorded cost of
-one stage change as the price cycles.
+Defaults are USD 0.10 input and USD 0.40 output. Set `INPUT_COST` or
+`OUTPUT_COST` to change them. Set `PERIOD` to change the 120-second cycle.
+Set `PEAK_MULTIPLIER` to change the default multiplier of 4.

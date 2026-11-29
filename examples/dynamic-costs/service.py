@@ -1,21 +1,6 @@
-"""A toy cost service that Orla polls for a backend's current price.
+"""Serve alternating off-peak and peak token prices.
 
-The service answers every GET with the cost contract Orla expects:
-
-    {"input_cost_per_mtoken": 0.1, "output_cost_per_mtoken": 0.4}
-
-The price alternates between an off-peak and a peak level so a
-watcher can see Orla's recorded costs move. The first half of each
-period serves the base price and the second half serves the base
-price times the peak multiplier, like time-of-use electricity
-pricing.
-
-Run it with `just run` (uvicorn on :9090) and point a backend at it
-with `orlactl backend create --cost-source http://127.0.0.1:9090/`.
-
-Environment: INPUT_COST and OUTPUT_COST (base dollars per million
-tokens, defaults 0.10 and 0.40), PERIOD (seconds per full off-peak and
-peak cycle, default 120), PEAK_MULTIPLIER (default 4.0).
+Run with `just run`. Environment: INPUT_COST, OUTPUT_COST, PERIOD, PEAK_MULTIPLIER.
 """
 
 from __future__ import annotations

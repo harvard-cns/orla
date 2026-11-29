@@ -1,21 +1,7 @@
-"""Route a recorded workload between grid regions and compare the energy bill.
+"""Replay a workload across fixed regions and dynamic routing.
 
-Four regions serve the same model at the same moment for different electricity
-prices, and which one is cheapest changes through the day. This replays a
-recorded HotpotQA workload through Orla five times over: once pinned to each
-region, and once following whichever region is cheapest right now. Orla prices
-every call from the live regional price and reports the totals, so the
-comparison comes out of Orla's own cost accounting.
-
-Each policy arm gets its own stages, so all five advance through simulated time
-together and the price poll is waited on once per interval rather than once per
-arm.
-
-    uv run experiment.py
-
-Environment: ORLA_API (default http://localhost:8081), ORLA_BASE_URL,
-PRICE_URL, SIM_URL, MAPPER_URL, TRACE (recorded workload), QUESTIONS
-(workload size), STRIDE (price intervals to skip), CONCURRENCY.
+Run with `just run`. Environment: ORLA_API, ORLA_BASE_URL, PRICE_URL,
+SIM_URL, MAPPER_URL, TRACE, QUESTIONS, STRIDE, CONCURRENCY.
 """
 
 from __future__ import annotations
@@ -31,6 +17,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from openai import OpenAI
 
@@ -150,7 +137,7 @@ def set_clock(index: int) -> None:
     urllib.request.urlopen(req, timeout=30).close()
 
 
-def dispatch(client: OpenAI, arm: str, call: dict) -> None:
+def dispatch(client: OpenAI, arm: str, run_id: str, call: dict) -> None:
     client.chat.completions.create(
         model="orla",
         messages=[
@@ -161,7 +148,10 @@ def dispatch(client: OpenAI, arm: str, call: dict) -> None:
             {"role": "user", "content": "replay"},
         ],
         max_tokens=16,
-        extra_headers={"X-Orla-Stage": stage_name(arm, call["stage"])},
+        extra_headers={
+            "X-Orla-Stage": stage_name(arm, call["stage"]),
+            "X-Orla-Workflow-Run": run_id,
+        },
     )
 
 
@@ -201,7 +191,6 @@ def main() -> None:
     workload = load_workload(TRACE, QUESTIONS)
     print(f"{len(workload)} questions over {len(slots)} price intervals, {len(ARMS)} arms")
 
-    # Spread the workload evenly across the replayed intervals.
     per_slot: dict[int, list[list[dict]]] = defaultdict(list)
     for i, calls in enumerate(workload):
         per_slot[slots[i % len(slots)]].append(calls)
@@ -213,7 +202,11 @@ def main() -> None:
             set_clock(slot)
             time.sleep(SETTLE)
 
-            jobs = [(arm, call) for calls in per_slot[slot] for arm in ARMS for call in calls]
+            jobs = []
+            for calls in per_slot[slot]:
+                for arm in ARMS:
+                    run_id = uuid4().hex
+                    jobs.extend((arm, run_id, call) for call in calls)
             list(pool.map(lambda job: dispatch(client, *job), jobs))
             if n % 20 == 0:
                 print(f"  interval {n}/{len(slots)}", flush=True)

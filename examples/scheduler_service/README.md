@@ -1,46 +1,32 @@
-# Example scheduling service
+# Priority scheduling
 
-A tiny external scheduler for Orla. When a worker slot frees on a
-backend, Orla POSTs the pending queue to this service and admits the id
-it returns. This one is priority-first: the request with the highest
-`tags["priority"]` wins, ties broken by the longest wait.
+Order requests waiting for a backend by their integer `priority` tag. Choose
+the longest wait when priorities tie. Use priority zero when the tag is absent
+or invalid.
 
-## Run it
+Start the policy service on port 8090.
 
 ```bash
-uv run uvicorn app:app --host 127.0.0.1 --port 8090
+just run
 ```
 
-Then point Orla at it with orlactl. This takes effect live, no restart:
+Follow the [quickstart](../../docs/quickstart.md) to start Orla. Set `--url` to
+the policy endpoint. You can change the policy while Orla is running.
 
 ```bash
 orlactl scheduler policy set --url http://127.0.0.1:8090/v1/schedule/next
 ```
 
-Revert with `orlactl scheduler policy disable`. With no policy set, or with
-the service unreachable, Orla serves first-come-first-served. The service
-only ever reorders a queue. It never gates correctness, so a slow or
-failing service degrades to first-come-first-served.
+Set `X-Orla-Tag-Priority` on inference requests. To observe the ordering, send
+concurrent requests that exceed the backend's concurrency limit. Orla still
+controls concurrency and uses first-come, first-served when the policy fails
+or times out.
 
-## The contract
+Clear the policy to restore first-come, first-served for every request.
 
-`POST /v1/schedule/next` receives:
-
-```json
-{
-  "backend": {"name": "gpt4o", "capacity": 8, "inflight": 8, "queue_depth": 3},
-  "pending": [
-    {"id": "req-1", "stage": "reply", "model": "gpt-4o",
-     "tags": {"priority": "8"}, "enqueued_at": "2026-07-09T12:00:00Z", "wait_ms": 40}
-  ]
-}
+```bash
+orlactl scheduler policy disable
 ```
 
-and returns the id to admit next:
-
-```json
-{"next": "req-1"}
-```
-
-Orla asks once per freed slot, so a service returns one decision at a time.
-See `docs/scheduling-service.md` in the Orla repo for the normative contract.
+See the [scheduler policy contract](../../docs/scheduling-service.md) for the
+decision request and response.

@@ -1,19 +1,4 @@
-"""The fixed BrowseComp-Plus corpus and the two tools the agent searches it with.
-
-BrowseComp-Plus replaces live web search with 100,195 documents, so a query
-retrieves the same documents on every run. That is what makes an energy
-comparison between two knob settings mean something: the agent does the same
-work unless a knob changes it.
-
-The agent gets `search` for BM25 over the corpus and `open` for reading one
-document a page at a time. Both are the tools the benchmark's own harness
-gives an agent.
-
-The BM25 index builds in about a minute and is saved under `index/`, so only
-the first run pays for it.
-
-Environment: INDEX_DIR, INDEX_DOC_CHARS, CORPUS_DATASET.
-"""
+"""Search and read documents from the fixed BrowseComp-Plus corpus."""
 
 from __future__ import annotations
 

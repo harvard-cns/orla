@@ -1,21 +1,4 @@
-"""A lead-and-subagents research team that runs its whole loop through Orla.
-
-Two stages, each tagged on every call so Orla routes and prices them apart:
-
-    research-lead  ->  research-subagent (many, in parallel)
-
-The lead delegates constraints to subagents through the `task` tool and
-synthesizes what they report. Each subagent searches the corpus on its own.
-Delegation and the per-subagent budgets come from
-[subagents-pydantic-ai](https://pypi.org/project/subagents-pydantic-ai/).
-
-The knobs bound what one job may spend, and the toolset applies them when the
-lead spawns a subagent. Which model serves a stage is Orla's decision, so
-`orlactl stage map` moves a stage onto another backend with no code change.
-
-Environment: ORLA_BASE_URL, MAX_SUBAGENTS, MAX_TOOL_CALLS, MAX_OUTPUT_TOKENS,
-LEAD_REQUEST_LIMIT, SUBAGENT_MODE, TOP_K, PAGE_CHARS.
-"""
+"""Build a research lead and its corpus-search subagents."""
 
 from __future__ import annotations
 

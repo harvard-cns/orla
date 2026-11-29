@@ -1,14 +1,19 @@
-"""Run a PydanticAI tool loop through one Orla stage."""
+"""Run a Pydantic Deep Agents tool loop through one Orla stage.
+
+Run with `just run`. Environment: ORLA_BASE_URL.
+"""
+
+from __future__ import annotations
 
 import os
 from typing import Literal
 from uuid import uuid4
 
-from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import UsageLimits
+from pydantic_deep import DeepAgentDeps, create_deep_agent
 
 
 def lookup_price(item: Literal["notebook", "pen"]) -> int:
@@ -29,13 +34,26 @@ def main() -> None:
             extra_headers={"X-Orla-Stage": "catalog", "X-Orla-Workflow-Run": run_id},
         ),
     )
-    agent = Agent(
+    agent = create_deep_agent(
         model,
         instructions="Look up each item before answering. Give the total in dollars.",
+        tools=[lookup_price],
+        workspace=False,
+        include_filesystem=False,
+        include_subagents=False,
+        include_skills=False,
+        include_memory=False,
+        include_monitoring=False,
+        include_history_archive=False,
+        web_search=False,
+        web_fetch=False,
+        context_manager=False,
+        cost_tracking=False,
+        thinking=False,
     )
-    agent.tool_plain(lookup_price)
     result = agent.run_sync(
         "How much do one notebook and two pens cost?",
+        deps=DeepAgentDeps(),
         usage_limits=UsageLimits(request_limit=6, tool_calls_limit=4),
     )
     print(result.output)
