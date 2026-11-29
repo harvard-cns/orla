@@ -54,7 +54,11 @@ func managedKittenCmd(client func() *Client) *cobra.Command {
 			Short: "Delete a kitten",
 			Args:  cobra.ExactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				return api.DeleteSprite(cmd.Context(), args[0])
+				if err := api.DeleteSprite(cmd.Context(), args[0]); err != nil {
+					return err
+				}
+				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "Deleted kitten %s\n", args[0])
+				return err
 			},
 		})
 	var tty bool
@@ -126,7 +130,10 @@ func managedKittenCmd(client func() *Client) *cobra.Command {
 					return err
 				}
 				defer func() { _ = stream.Close() }()
-				_, err = stream.Next()
+				if _, err := stream.Next(); err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "Restored kitten %s from checkpoint %s\n", args[0], args[1])
 				return err
 			},
 		})
