@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -18,6 +19,14 @@ import (
 
 func TestReconnectAndRestore(t *testing.T) {
 	endpoint := os.Getenv("ORLA_KITTEN_TEST_URL")
+	if worker := os.Getenv("ORLA_KITTEN_TEST_WORKER"); endpoint == "" && worker != "" {
+		t.Setenv("OPEN_SANDBOX_DOMAIN", worker)
+		t.Setenv("ORLA_KITTEN_TOKEN", "key")
+		server := httptest.NewServer(testRouter(t))
+		t.Cleanup(server.Close)
+		endpoint = server.URL
+		t.Setenv("ORLA_KITTEN_TEST_URL", endpoint)
+	}
 	if endpoint == "" {
 		t.Skip("set ORLA_KITTEN_TEST_URL to a disposable Orla deployment")
 	}

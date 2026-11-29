@@ -15,7 +15,8 @@ import (
 	"github.com/harvard-cns/orla/internal/storage"
 )
 
-func TestFailedCreateReleasesName(t *testing.T) {
+func testRouter(t *testing.T) http.Handler {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("requires PostgreSQL")
 	}
@@ -28,12 +29,17 @@ func TestFailedCreateReleasesName(t *testing.T) {
 	store, err := storage.Open(ctx, storage.OpenConfig{DatabaseURL: dsn})
 	require.NoError(t, err)
 	t.Cleanup(store.Close)
+	router := chi.NewRouter()
+	kittens.Register(router, store.Pool(), "key")
+	return router
+}
+
+func TestFailedCreateReleasesName(t *testing.T) {
 	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "unavailable", http.StatusBadRequest) }))
 	defer worker.Close()
 	t.Setenv("OPEN_SANDBOX_DOMAIN", strings.TrimPrefix(worker.URL, "http://"))
 	t.Setenv("OPEN_SANDBOX_PROTOCOL", "http")
-	router := chi.NewRouter()
-	kittens.Register(router, store.Pool(), "key")
+	router := testRouter(t)
 	call := func(method, path, body string) int {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer key")
