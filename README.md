@@ -56,7 +56,7 @@ run the [Pydantic Deep Agents example](examples/react/README.md).
 
 ## Kittens
 
-**Kittens are fungible workers for agents.** Each kitten provides a Linux sandbox on your infrastructure. You can checkpoint an agent’s disk state, restore it on a replacement worker, and restart the agent under the same kitten name. Kittens is an open-source alternative to [Fly.io’s Sprites](https://fly.io/sprites/).
+Kittens are fungible workers for agents. Each kitten provides a Linux sandbox on your infrastructure. You can checkpoint an agent’s disk state, restore it on a replacement worker, and restart the agent under the same kitten name. Kittens is an open-source alternative to [Fly.io’s Sprites](https://fly.io/sprites/).
 
 The proposed pool uses that same principle to let more agents share fewer workers. In the figure, four agents share three slots. Save Olive’s state and stop it, then start Hazel in slot 2 using Hazel’s own checkpoint. Luna and Cleo keep running. Checkpoint and restore are available today. Releasing a slot while retaining the agent’s checkpoint is part of the pool design.
 
