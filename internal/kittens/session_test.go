@@ -64,6 +64,15 @@ func TestReconnectAndRestore(t *testing.T) {
 	if err != nil || info.Name() != name {
 		t.Fatalf("get sprite: %v, %v", info, err)
 	}
+	files := k.FilesystemAt("/tmp")
+	payload := []byte{0, 255, 10, 1}
+	if err := files.WriteFileContext(ctx, "results/data.bin", payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	contents, err := files.ReadFile("results/data.bin")
+	if err != nil || !bytes.Equal(payload, contents) {
+		t.Fatalf("binary file round trip: %x, %v", contents, err)
+	}
 	arg := "space and 'quote' and $(echo expanded)"
 	echo := k.CommandContext(ctx, "printf", "%s\n", arg)
 	if out, err := echo.Output(); err != nil || string(out) != arg+"\n" {
@@ -135,6 +144,10 @@ func TestReconnectAndRestore(t *testing.T) {
 	checkpoints, err := k.ListCheckpoints(ctx, "")
 	if err != nil || len(checkpoints) != 1 || checkpoints[0].ID != fmt.Sprint(msg.Data) {
 		t.Fatalf("checkpoint list %v, %v", checkpoints, err)
+	}
+	saved, err := k.GetCheckpoint(ctx, checkpoints[0].ID)
+	if err != nil || saved.ID != checkpoints[0].ID || !saved.CreateTime.Equal(checkpoints[0].CreateTime) {
+		t.Fatalf("checkpoint details %v: %v", saved, err)
 	}
 	run("echo changed >/tmp/state")
 	restore, err := k.RestoreCheckpoint(ctx, fmt.Sprint(msg.Data))

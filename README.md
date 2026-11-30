@@ -68,7 +68,7 @@ In the [terminal demo](examples/kittens/README.md#run-the-local-model-demo), we 
   <img src="share/kittens.gif" alt="Terminal recording of an inventory lookup with local Qwen and recovery of the saved answer" width="820">
 </p>
 
-To try it yourself, [connect to Orla](https://orlaserver.github.io/docs/#/kittens?id=connect-to-orla) and [run a managed agent](https://orlaserver.github.io/docs/#/agent-examples?id=managed-agents-in-kittens). If you already use Sprites, follow the [migration guide](https://orlaserver.github.io/docs/#/kittens?id=migrate-an-existing-sprites-application-to-kittens).
+To try it yourself, [connect to Orla](https://orlaserver.github.io/docs/#/kittens?id=connect-to-orla) and [run a managed agent](https://orlaserver.github.io/docs/#/agent-examples?id=managed-agents-in-kittens). If you already use Sprites, follow the [migration guide](docs/kittens.md#migrating-from-sprites-to-kittens).
 
 ## Citation
 

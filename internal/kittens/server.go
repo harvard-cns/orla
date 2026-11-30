@@ -48,11 +48,14 @@ func Register(r chi.Router, db *pgxpool.Pool, token string) {
 		r.Get("/v1/sprites", s.list)
 		r.Get("/v1/sprites/{name}", s.get)
 		r.Delete("/v1/sprites/{name}", s.remove)
+		r.Get("/v1/sprites/{name}/fs/read", s.file)
+		r.Put("/v1/sprites/{name}/fs/write", s.file)
 		r.Get("/v1/sprites/{name}/exec", s.exec)
 		r.Head("/v1/sprites/{name}/exec", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 		r.Get("/v1/sprites/{name}/exec/{session}", s.exec)
 		r.Post("/v1/sprites/{name}/checkpoint", s.checkpoint)
 		r.Get("/v1/sprites/{name}/checkpoints", s.checkpoints)
+		r.Get("/v1/sprites/{name}/checkpoints/{checkpoint}", s.getCheckpoint)
 		r.Post("/v1/sprites/{name}/checkpoints/{checkpoint}/restore", s.restore)
 	})
 }
@@ -323,6 +326,16 @@ func (s *server) checkpoints(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *server) getCheckpoint(w http.ResponseWriter, r *http.Request) {
+	var c sprites.Checkpoint
+	err := s.db.QueryRow(r.Context(), "SELECT id,created_at,comment FROM kitten_checkpoints WHERE kitten=$1 AND id=$2", chi.URLParam(r, "name"), chi.URLParam(r, "checkpoint")).Scan(&c.ID, &c.CreateTime, &c.Comment)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
 }
 
 func (s *server) restore(w http.ResponseWriter, r *http.Request) {
