@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -14,6 +17,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 	sprites "github.com/superfly/sprites-go"
 )
 
@@ -73,6 +77,21 @@ func TestReconnectAndRestore(t *testing.T) {
 	if err != nil || !bytes.Equal(payload, contents) {
 		t.Fatalf("binary file round trip: %x, %v", contents, err)
 	}
+	_, err = files.ReadFile("missing.bin")
+	require.ErrorIs(t, err, fs.ErrNotExist)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/v1/sprites/"+name+"/fs/read?path=/tmp/results/data.bin", nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("ORLA_KITTEN_TOKEN"))
+	req.Header.Set("Range", "bytes=1-2")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	part, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusPartialContent, resp.StatusCode)
+	require.Equal(t, "bytes 1-2/4", resp.Header.Get("Content-Range"))
+	require.Equal(t, payload[1:3], part)
 	arg := "space and 'quote' and $(echo expanded)"
 	echo := k.CommandContext(ctx, "printf", "%s\n", arg)
 	if out, err := echo.Output(); err != nil || string(out) != arg+"\n" {
