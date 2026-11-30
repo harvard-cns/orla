@@ -19,6 +19,9 @@ func TestKittenAccess(t *testing.T) {
 		status                                int
 	}{
 		{"disabled", "", "Bearer key", "GET", "/v1/sprites", "", http.StatusNotFound},
+		{"alias disabled", "", "", "GET", "/v1/kittens", "", http.StatusNotFound},
+		{"alias requires token", "key", "", "HEAD", "/v1/kittens/olive/exec", "", http.StatusUnauthorized},
+		{"alias exec probe", "key", "Bearer key", "HEAD", "/v1/kittens/olive/exec", "", http.StatusOK},
 		{"missing token", "key", "", "GET", "/v1/sprites", "", http.StatusUnauthorized},
 		{"invalid token on delete", "key", "Bearer other", "DELETE", "/v1/sprites/research", "", http.StatusUnauthorized},
 		{"invalid name", "key", "Bearer key", "POST", "/v1/sprites", `{"name":"../outside"}`, http.StatusBadRequest},

@@ -80,7 +80,7 @@ func TestReconnectAndRestore(t *testing.T) {
 	_, err = files.ReadFile("missing.bin")
 	require.ErrorIs(t, err, fs.ErrNotExist)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/v1/sprites/"+name+"/fs/read?path=/tmp/results/data.bin", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/v1/kittens/"+name+"/fs/read?path=/tmp/results/data.bin", nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+os.Getenv("ORLA_KITTEN_TOKEN"))
 	req.Header.Set("Range", "bytes=1-2")
