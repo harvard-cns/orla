@@ -19,7 +19,7 @@ repositories.
 
 ## Public Documentation
 
-Maintain the public documentation in the `orlaserver/orlaserver.github.io` repository under `docs/`. When a change affects an endpoint, CLI command, configuration option, or supported Sprites operation, update the corresponding website reference and any affected guides or examples as part of the same change. Follow the website’s `docs/AGENTS.md` writing guidelines. Check documented methods, paths, and behavior against the implementation and its tests.
+Maintain the public documentation in the `orlaserver/orlaserver.github.io` repository under `docs/`. When a change affects an endpoint, CLI command, configuration option, or supported Sprites operation, update the corresponding website reference and any affected guides or examples as part of the same change. Link to those pages from this repository instead of copying public guides. Keep implementation notes and contributor instructions alongside the code. Follow the website’s `docs/AGENTS.md` writing guidelines. Check documented methods, paths, and behavior against the implementation and its tests.
 
 ## Design and maintenance costs
 
