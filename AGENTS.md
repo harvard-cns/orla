@@ -17,6 +17,10 @@ The codebase is small and uniformly Go. There is no Python SDK in
 this repo. Frontend tooling, CI helpers, and demos live in separate
 repositories.
 
+## Public Documentation
+
+Maintain the public documentation in the `orlaserver/orlaserver.github.io` repository under `docs/`. When a change affects an endpoint, CLI command, configuration option, or supported Sprites operation, update the corresponding website reference and any affected guides or examples as part of the same change. Follow the website’s `docs/AGENTS.md` writing guidelines. Check documented methods, paths, and behavior against the implementation and its tests.
+
 ## Design and maintenance costs
 
 Choose the smallest complete design that meets the current requirement.
