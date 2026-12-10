@@ -3,23 +3,23 @@ module github.com/harvard-cns/orla
 go 1.27.4
 
 require (
-	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.2.1
+	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.3.0
 	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/maximhq/bifrost/core v1.16.0
+	github.com/maximhq/bifrost/core v1.18.0
 	github.com/openai/openai-go v1.12.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/sethvargo/go-envconfig v1.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/superfly/sprites-go v0.2.2
+	github.com/superfly/sprites-go v0.2.4
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
-	golang.org/x/term v0.47.0
+	golang.org/x/term v0.48.0
 	golang.org/x/time v0.16.0
 )
 
@@ -87,7 +87,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
-	github.com/superfly/client-signals/go v0.4.4 // indirect
+	github.com/superfly/client-signals/go v0.5.0 // indirect
 	github.com/tidwall/gjson v1.18.0 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.1 // indirect
